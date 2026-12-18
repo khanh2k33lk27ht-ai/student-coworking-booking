@@ -1,2 +1,5 @@
 import ModulePage from '../../components/ModulePage.jsx';
-export default function Page() { return <ModulePage title="Quản lý tài nguyên" owner="TV2" description="Không gian, bàn, ghế, tiện ích và khung giờ" />; }
+// TV2: implement module components and screens here.
+export default function Page() {
+  return <ModulePage title="Tài nguyên / CSDL" owner="TV2" description="Quản lý không gian, bàn ghế, tiện ích, slot" />;
+}

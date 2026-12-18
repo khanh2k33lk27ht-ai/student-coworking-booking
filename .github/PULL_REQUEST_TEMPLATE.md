@@ -1,16 +1,15 @@
-## WBS / PBI
-- ID:
-- Owner:
+## WBS/PBI, owner
+- ID / thành viên / module:
+- Scope thay đổi:
 
-## Thay đổi
-- Module:
-- Contract/schema thay đổi (nếu có):
+## Contract & data
+- operationId / FR / US liên quan:
+- Có đổi API, DTO, schema, trạng thái? Link review của owner chung (nếu có):
 
-## Kiểm thử đã chạy
-- Lệnh, test case, kết quả thực:
-- Minh chứng / lỗi còn mở:
+## Kiểm thử thật
+- Lệnh, TC, actual, SHA:
+- Lỗi còn mở:
 
-## Review
-- [ ] Không commit secrets
-- [ ] Code, SRS/API và case khớp phạm vi
-- [ ] Đã đồng bộ develop
+- [ ] Không commit secrets / mock success
+- [ ] Đã đồng bộ develop; không sửa ngoài module nếu chưa review
+- [ ] Cập nhật file docs/modules/tvX.md, test phù hợp, build được

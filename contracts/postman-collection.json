@@ -1,0 +1,885 @@
+{
+  "info": {
+    "name": "Student Coworking — API Contract v1",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Dùng cookie jar, sửa date/email/password/code/id trước test. Không có dữ liệu mật khẩu thật. Các endpoint nghiệp vụ là hợp đồng, chưa triển khai."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api/v1"
+    },
+    {
+      "key": "origin",
+      "value": "http://localhost:5173"
+    },
+    {
+      "key": "id",
+      "value": "1"
+    },
+    {
+      "key": "seatId",
+      "value": "1"
+    },
+    {
+      "key": "slotId",
+      "value": "1"
+    },
+    {
+      "key": "bookingId",
+      "value": "1"
+    },
+    {
+      "key": "date",
+      "value": ""
+    },
+    {
+      "key": "code",
+      "value": ""
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "TV1 - system",
+      "item": [
+        {
+          "name": "health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health",
+            "description": "Hợp đồng health; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "dbHealth",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health/db",
+            "description": "Hợp đồng dbHealth; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        }
+      ]
+    },
+    {
+      "name": "TV1 - accounts",
+      "item": [
+        {
+          "name": "register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "description": "Hợp đồng register; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"fullName\": \"Sinh viên mẫu\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "description": "Hợp đồng login; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/logout",
+            "description": "Hợp đồng logout; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "getMe",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me",
+            "description": "Hợp đồng getMe; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "patchMe",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me",
+            "description": "Hợp đồng patchMe; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Sinh viên A\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "changePassword",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me/password",
+            "description": "Hợp đồng changePassword; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"ExampleOnly123!\",\n  \"newPassword\": \"NewExampleOnly123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "adminListUsers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/users",
+            "description": "Hợp đồng adminListUsers; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "adminSetUserStatus",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/users/{{id}}/status",
+            "description": "Hợp đồng adminSetUserStatus; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "TV2 - resources",
+      "item": [
+        {
+          "name": "adminListSpaces",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/spaces",
+            "description": "Hợp đồng adminListSpaces; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "adminCreateSpace",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/spaces",
+            "description": "Hợp đồng adminCreateSpace; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Khu A\",\n  \"location\": \"Tầng 1\",\n  \"opensAt\": \"08:00\",\n  \"closesAt\": \"18:00\",\n  \"amenityIds\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "adminPatchSpace",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/spaces/{{id}}",
+            "description": "Hợp đồng adminPatchSpace; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Khu A mới\",\n  \"amenityIds\": [\n    1\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "adminGetResources",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/spaces/{{id}}/resources",
+            "description": "Hợp đồng adminGetResources; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "adminCreateDesk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/desks",
+            "description": "Hợp đồng adminCreateDesk; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spaceId\": 1,\n  \"code\": \"{{code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "adminPatchDesk",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/desks/{{id}}",
+            "description": "Hợp đồng adminPatchDesk; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "adminCreateSeat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/seats",
+            "description": "Hợp đồng adminCreateSeat; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"deskId\": 1,\n  \"code\": \"{{code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "adminPatchSeat",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/seats/{{id}}",
+            "description": "Hợp đồng adminPatchSeat; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "adminListAmenities",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/amenities",
+            "description": "Hợp đồng adminListAmenities; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "adminCreateAmenity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/amenities",
+            "description": "Hợp đồng adminCreateAmenity; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Wi-Fi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "adminPatchAmenity",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/amenities/{{id}}",
+            "description": "Hợp đồng adminPatchAmenity; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "adminPutSlots",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/spaces/{{id}}/slots",
+            "description": "Hợp đồng adminPutSlots; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"slots\": [\n    {\n      \"id\": 1,\n      \"startLocal\": \"08:00\",\n      \"endLocal\": \"09:00\",\n      \"isActive\": true\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "TV3 - discovery",
+      "item": [
+        {
+          "name": "listSpaces",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/spaces",
+            "description": "Hợp đồng listSpaces; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "getSpace",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/spaces/{{id}}",
+            "description": "Hợp đồng getSpace; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "getAvailability",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/spaces/{{id}}/availability?date={{date}}&slotId={{slotId}}",
+            "description": "Hợp đồng getAvailability; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        }
+      ]
+    },
+    {
+      "name": "TV4 - booking",
+      "item": [
+        {
+          "name": "createBooking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "description": "Hợp đồng createBooking; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seatId\": 1,\n  \"slotId\": 1,\n  \"date\": \"{{date}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "TV5 - booking-management",
+      "item": [
+        {
+          "name": "listMyBookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings",
+            "description": "Hợp đồng listMyBookings; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "getMyBooking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/bookings/{{id}}",
+            "description": "Hợp đồng getMyBooking; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "cancelMyBooking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me/bookings/{{id}}/cancel",
+            "description": "Hợp đồng cancelMyBooking; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "adminListBookings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/bookings",
+            "description": "Hợp đồng adminListBookings; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "approveBooking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{id}}/approve",
+            "description": "Hợp đồng approveBooking; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "rejectBooking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/bookings/{{id}}/reject",
+            "description": "Hợp đồng rejectBooking; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Không gian không sẵn sàng\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "TV6 - check-in-out",
+      "item": [
+        {
+          "name": "checkIn",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/check-in",
+            "description": "Hợp đồng checkIn; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "checkOut",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/check-out",
+            "description": "Hợp đồng checkOut; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{code}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "TV7 - operations",
+      "item": [
+        {
+          "name": "listMaintenance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/maintenance",
+            "description": "Hợp đồng listMaintenance; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "previewMaintenance",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/maintenance/impact?seatId={{seatId}}&slotId={{slotId}}&date={{date}}",
+            "description": "Hợp đồng previewMaintenance; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "createMaintenance",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/maintenance",
+            "description": "Hợp đồng createMaintenance; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seatId\": 1,\n  \"slotId\": 1,\n  \"date\": \"{{date}}\",\n  \"reason\": \"Sửa bàn\",\n  \"confirm\": true,\n  \"expectedAffectedBookingIds\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "releaseMaintenance",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/maintenance/{{id}}/release",
+            "description": "Hợp đồng releaseMaintenance; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "createViolation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/me/violations",
+            "description": "Hợp đồng createViolation; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookingId\": 1,\n  \"description\": \"Ghế bị hỏng\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "listViolations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/violations",
+            "description": "Hợp đồng listViolations; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "resolveViolation",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/violations/{{id}}",
+            "description": "Hợp đồng resolveViolation; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resolutionNote\": \"Đã xử lý\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "TV8 - dashboard",
+      "item": [
+        {
+          "name": "getStats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/stats",
+            "description": "Hợp đồng getStats; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        }
+      ]
+    }
+  ]
+}

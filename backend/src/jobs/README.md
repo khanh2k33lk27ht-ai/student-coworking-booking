@@ -1,3 +1,2 @@
 # TV6 – Job đồng bộ trạng thái
-
-Chưa có scheduler. Khi triển khai, gọi BookingService.syncDueBookings trong job 1 phút và trước thao tác cần dữ liệu mới. Không tự sửa trạng thái bằng SQL trong job. Job phải chạy lặp an toàn. Test bằng clock cố định.
+Gọi syncDueBookings() từ modules/booking/service.js mỗi 60 giây sau khi TV4 triển khai. Khi chưa triển khai không chạy scheduler (tránh log 501 liên tục). Job phải không chồng lượt, lặp an toàn; đồng bộ trước các thao tác/tra cứu liên quan. Không ghi status bằng SQL riêng.

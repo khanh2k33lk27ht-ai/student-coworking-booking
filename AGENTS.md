@@ -1,11 +1,7 @@
-# Quy tắc cho ChatGPT / Codex — mọi thành viên
-
-Đây là project học phần Nhập môn CNPM, HUST, nhóm 8 người, còn khoảng 1 tuần. Cần làm đúng phạm vi BR trong docs/srs/business-rules.md. Không thêm thanh toán, microservice, realtime, app mobile hoặc tính năng chưa duyệt.
-
-## Stack và phạm vi sửa
-React/Vite (JSX); Express (ESM); PostgreSQL. Một monorepo, REST /api/v1, module theo nghiệp vụ. Xem docs/team-workflow.md và docs/api/booking-contract.md. Hỏi người dùng trước khi đổi schema/contract, package/framework hoặc sửa file chung ngoài trách nhiệm của TV.
-- TV1: auth, users, middleware + app backend; TV2: resources, database; TV3: discovery, shared layout, routes và API client.
-- TV4: booking, BookingService và lock/state; TV5: booking-management, Product/SRS/RTM; TV6: check-in-out, jobs, kiểm thử chung; TV7: maintenance/violations; TV8: dashboard và tài liệu API/release.
-- Chỉ TV4 (phối hợp TV7/2/5/6) sửa BookingService. Các module gọi service, không cập nhật status trực tiếp.
-- Kiểm quyền backend và owner, validate input, transaction/unique, không commit .env hoặc khóa/mật khẩu. Không thay stub bằng fake success.
-- Trước PR: npm test, npm run build, test module thực, cập nhật SRS/API/testcase của module; ghi kết quả thật. Không đổi tên route/hàm/enum đã chốt nếu chưa review. Không force push/main; không tự ghi Pass.
+# Quy tắc chung cho Codex — Nhóm 1 HUST
+Dự án học phần, 8 người, React/Vite + Express ESM + PostgreSQL; một tuần; không thêm app mobile/realtime/IoT/thanh toán. Đọc docs/team-workflow.md, docs/srs/business-rules.md, contracts/README.md, contracts/openapi.json và contracts/booking-service.md trước khi code.
+- Nhận module owner từ nhánh: TV1 accounts; TV2 resources; TV3 discovery; TV4 booking; TV5 booking-management; TV6 check-in-out; TV7 operations; TV8 dashboard. Tương ứng frontend/src/features và backend/src/modules. Chỉ sửa module mình và docs/modules/tvX.md; trao đổi trước khi sửa file chung.
+- API OpenAPI v1 là nguồn thật. FE request(operationId,{path,query,body}); BE makeRouter(module,handlers); không đổi path/DTO/role, không tự thêm API hoặc package/framework. Nếu thiếu contract hỏi nhóm, TV8 điều phối cập nhật qua review, npm run contract:generate.
+- TV1 triển khai auth JWT cookie HttpOnly + token_version, role/ownership backend; kiểm Origin mutating. Không đưa secret hoặc password plaintext vào repo, không bypass guard. TV2 quản schema và withTransaction. TV4 độc quyền state/lock/service; TV5/6/7 không UPDATE booking.status trực tiếp.
+- Dùng trạng thái và config từ contracts/domain.js. Không tự thêm enum. Maintenance + cancellation cùng tx, khóa space/ghế/người/booking đúng thứ tự. Mock chỉ test/dev adapter rõ ràng, không ghi Pass giả; stubs 501 tới khi triển khai.
+- npm ci, npm test, npm run build; thử API thật, cập nhật test case/US/FR/API liên quan; ghi actual/SHA. PR nhỏ vào develop; không force push hoặc merge thẳng main. Không ghi đè module TV khác.

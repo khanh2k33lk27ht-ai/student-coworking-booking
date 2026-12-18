@@ -1,8 +1,6 @@
 # Test Plan — TV6
-Mục tiêu: kiểm tra chức năng, quyền, luồng booking và an toàn dữ liệu; môi trường local riêng.
-Mỗi TV lập test case theo WBS, chạy thực và thêm ảnh/log nếu cần. Không dùng kết quả mock để đánh dấu hệ thống đạt.
-E2E-01: signup → tìm → đặt → duyệt → check-in/out.
-E2E-02: hai sinh viên tranh ghế / một sinh viên tranh slot; hủy nhả chỗ; quyền owner.
-E2E-03: pending hết hạn, check-in tại biên +15 phút, no-show, auto-completed.
-E2E-04: bảo trì ảnh hưởng đơn, gỡ block, vi phạm và thống kê.
-Điều kiện release: không còn lỗi chặn luồng chính, repo chạy máy khác, report ghi kết quả thật theo SHA.
+1. Mỗi TV điền case functional/API/UI và case âm/dương vào docs/modules/tvX.md, nghiệm thu bằng API & DB thật; mục tiêu 45–55 case dự kiến, không chạy số lượng vì hình thức.
+2. TV4/7: kiểm tranh chấp hai request thật, unique ghế/người và cùng transaction bảo trì; theo contracts/booking-service.md. TV1 kiểm auth/role/owner/Origin/disabled. TV6 test giờ chính xác bằng clock injection.
+3. E2E: đăng ký → tìm → đặt → duyệt → check-in/out; cạnh tranh ghế/người → hủy nhả; hết hạn/no-show/complete; bảo trì/vi phạm/dashboard.
+4. Ghi actual, expected, status, SHA, evidence, bug log, retest; không nhầm smoke contract với functional Pass. 
+5. npm test kiểm starter contract, routes và smoke; bổ sung test nghiệp vụ thật khi triển khai handler; test 501 dùng router mock riêng nên không ảnh hưởng handler thật. npm run build. Release chỉ khi luồng chính đạt và máy sạch chạy theo README.

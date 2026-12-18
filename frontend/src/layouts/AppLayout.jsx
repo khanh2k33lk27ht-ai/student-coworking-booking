@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { pages } from '../app/routes.jsx';
-import { api } from '../services/api.js';
+import { request } from '../services/api.js';
 export default function AppLayout() {
   const [health, setHealth] = useState('Đang kiểm tra…');
   useEffect(() => {
     let active = true;
-    api('/health').then(() => { if (active) setHealth('Backend đang chạy'); })
+    request('health').then(() => { if (active) setHealth('Backend đang chạy'); })
       .catch(() => { if (active) setHealth('Backend chưa kết nối'); });
     return () => { active = false; };
   }, []);

@@ -1,49 +1,35 @@
 # Student Coworking Booking — Nhóm 1 (HUST)
-
-Starter repository cho **8 thành viên**, theo WBS tinh gọn. Đây là **bộ khung phát triển**, chưa phải sản phẩm hoàn chỉnh. FE hiển thị navigation/placeholder; BE chạy health, các endpoint nghiệp vụ trả 501; chưa có đăng nhập thật. Schema PostgreSQL, endpoint inventory và BookingService interface là đề xuất để các TV review/chốt D1.
-
-## 1. Bắt đầu trong 5 bước
-Yêu cầu: Node.js 22+, npm, Git; PostgreSQL để làm nghiệp vụ dữ liệu. Cài dependencies ở thư mục gốc:
+Project học phần Nhập môn CNPM. Bộ khung v1 thống nhất **8 module / 8 thành viên**, API Contract và BookingService để code song song. Đây là starter, chưa có chức năng nghiệp vụ thật; BE trả 501 cho endpoint chưa triển khai, FE hiển thị placeholder (không phải xác thực thật).
+## Cài đặt
+Node.js 22+, npm, Git; PostgreSQL local để làm database. Mỗi TV clone/switch nhánh riêng theo docs/team-workflow.md.
 ```bash
-npm install
-```
-Terminal 1:
-```bash
+npm ci
+# terminal 1
 npm run dev:backend
-```
-Terminal 2:
-```bash
+# terminal 2
 npm run dev:frontend
 ```
-Mở http://localhost:5173 (UI), http://localhost:3000/api/v1/health (health). Không cần DB để xem starter UI/health. Nếu backend cổng khác, copy frontend/.env.example thành frontend/.env và sửa VITE_API_ORIGIN.
-
-Kiểm tra:
+Mở http://localhost:5173 và http://localhost:3000/api/v1/health. Không cần DB cho starter UI/health.
+DB: tạo PostgreSQL database rỗng coworking, copy backend/.env.example → backend/.env, sửa DATABASE_URL + APP_ORIGIN. `npm run db:init` một lần, `npm run db:seed` dữ liệu ghế/slot mẫu; xem database/README.md. TV1+TV2 thêm seed admin/student có hash thật; chưa có tài khoản login được.
 ```bash
 npm test
 npm run build
 ```
-Smoke test chỉ kiểm health, 501 và 404. TV bổ sung test nghiệp vụ của module.
-
-## 2. Database
-Tạo PostgreSQL DB rỗng `coworking` trên máy của bạn. Copy backend/.env.example thành backend/.env và sửa DATABASE_URL. Từ root:
-```bash
-npm run db:init
-npm run db:seed
+Smoke/contract test không phải functional test của sản phẩm.
+## Cấu trúc gọn
 ```
-db:init chỉ chạy một lần với DB rỗng; seed tài nguyên có thể chạy lại. Không seed tài khoản với mật khẩu plaintext; TV1/TV2 sẽ hoàn thiện sau khi chốt xác thực. Kiểm http://localhost:3000/api/v1/health/db; trả 503 nếu DB chưa kết nối. TV2 review DDL và quản lý migration. Mỗi người có DB local riêng.
-
-## 3. Cấu trúc
-```text
-frontend/src/{app,components,layouts,services,features,styles}
-backend/src/{config,middleware,modules,jobs}
-database/{migrations,seeds}
-docs/{product,srs,diagrams,database,ui,api,testing}
-tests/
-AGENTS.md
+contracts/      OpenAPI, Postman, registry, domain & BookingService
+frontend/src/   app, layouts, components, services, features (8 module)
+backend/src/    http, middleware, config, modules (8 module), jobs
+database/       migrations, seeds
+docs/           product, srs, diagrams, database, ui, modules/ (8 file riêng), testing
+tests/          E2E/integration về sau
+AGENTS.md       hướng dẫn Codex theo owner/contract
 ```
-Xem [phân công và Git workflow](docs/team-workflow.md), [quy tắc nghiệp vụ](docs/srs/business-rules.md), [API contract](docs/api/README.md), [BookingService](docs/api/booking-contract.md) và [AGENTS.md](AGENTS.md). TV1–8 mỗi người sở hữu module tương ứng; TV1/2/3/4 chốt shared files và interface. 
-## 4. Việc cần chốt trước khi code
-- Chốt schema, ID/timezone, API request/response, auth/RBAC và state/transaction contract cùng nhóm.
-- Tạo develop + feature branches; mời 7 cộng tác viên có quyền Write. 
-- Chỉ merge PR vào develop sau review/test. Không merge thẳng vào main. Bản cuối chỉ sau kiểm thử thực.
-- Tài liệu, sơ đồ, test case và báo cáo đang là khung; các TV điền theo code thật. Không coi các placeholder hoặc 501 là hoàn thành chức năng.
+## Đọc trước khi code
+1. [Phân công và Git workflow](docs/team-workflow.md) + [AGENTS.md](AGENTS.md).
+2. [API Contract v1](contracts/README.md) và [OpenAPI](contracts/openapi.json). Import [Postman](contracts/postman-collection.json), đặt date/code/id và tài khoản demo phù hợp.
+3. [BookingService, state và transaction](contracts/booking-service.md), [quy tắc nghiệp vụ](docs/srs/business-rules.md).
+4. Tìm file docs/modules/tvX.md của bạn, triển khai module theo operationId; không đổi API/schema/state trái contract. TV8 điều phối thay đổi đã thống nhất. 
+## Nguyên tắc
+Nhánh main ổn định, develop tích hợp, 8 feature branches; PR review trước merge. Schema + contract chốt trước code, UI/test có thể làm song song với stub/mock; nghiệm thu trên backend/database thật. Code, docs và case phải khớp contract; không đánh dấu Pass khi chưa chạy.
