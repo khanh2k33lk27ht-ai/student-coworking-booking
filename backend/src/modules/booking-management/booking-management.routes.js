@@ -1,0 +1,10 @@
+import { Router } from 'express';
+import { notImplemented } from '../../middleware/errors.js';
+const router = Router();
+router.get('/me/bookings', notImplemented('booking-management'));
+router.get('/me/bookings/:id', notImplemented('booking-management'));
+router.post('/me/bookings/:id/cancel', notImplemented('booking-management'));
+router.get('/admin/bookings', notImplemented('booking-management'));
+router.post('/admin/bookings/:id/approve', notImplemented('booking-management'));
+router.post('/admin/bookings/:id/reject', notImplemented('booking-management'));
+export default router;
