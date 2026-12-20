@@ -1,0 +1,54 @@
+@startuml activity-checkin
+title TV6 — Activity: Check-in / Check-out bằng mã (BR05–06)
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam ArrowFontSize 11
+start
+partition "Admin (giao diện TV6)" {
+  :Nhập mã đặt chỗ (BK- và 10 ký tự);
+  :Chọn Check-in hoặc Check-out;
+}
+partition "API check-in-out (TV6, guard TV1)" {
+  if (Origin, phiên, role ADMIN hợp lệ?) then (không)
+    :Trả 401 / 403;
+    end
+  endif
+  if (Body {code} đúng mẫu OpenAPI?) then (không)
+    :Trả 400 INVALID_INPUT;
+    end
+  endif
+  :syncDueBookings()\n(EXPIRE / NO_SHOW / COMPLETE đơn đến hạn);
+}
+partition "BookingService.transitionBooking (TV4)" {
+  :Mở transaction, khóa space → seat → user → booking;
+  :Đọc lại đơn theo mã;
+  if (Có đơn?) then (không)
+    :ROLLBACK, trả 404 NOT_FOUND;
+    end
+  endif
+  if (Hành động là CHECK_IN?) then (CHECK_IN)
+    if (Đơn CONFIRMED và start <= now < start + 15 phút?) then (có)
+      :status = IN_USE, ghi checkedInAt;
+    else (không)
+      :ROLLBACK, trả 409 INVALID_STATE;
+      end
+    endif
+  else (CHECK_OUT)
+    if (Đơn IN_USE và now < end?) then (có)
+      :status = COMPLETED, ghi checkedOutAt;
+    else (không)
+      :ROLLBACK, trả 409 INVALID_STATE;
+      end
+    endif
+  endif
+  :COMMIT, trả Booking;
+}
+partition "Admin (giao diện TV6)" {
+  :Hiện thẻ kết quả (mã, trạng thái, giờ);
+}
+stop
+note right
+  Mọi nhánh lỗi đều hiện thông báo
+  tiếng Việt theo mã lỗi (400/401/403/404/409).
+end note
+@enduml
