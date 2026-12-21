@@ -99,9 +99,9 @@ Module TV5 phụ trách quản lý vòng đời xem, hủy, duyệt và từ ch�
 | TC-TV5-12 | US-TV5-01..04 / FR-TV5-07 | Mở `/student/bookings` và `/admin/bookings` trên trình duyệt, chuyển qua lại giữa 2 route, lọc danh sách, xem chi tiết, hủy/duyệt/từ chối (chế độ Mock và sau đó API thật). | Hiển thị đúng vai trò theo route, không trắng trang, cập nhật trạng thái và thông báo kết quả/lỗi rõ ràng. | Đã kiểm tra UI chế độ Mock trên Vite dev server; chờ nối API thật. | Not run | |
 
 ## Minh chứng / PR
-- **Pull Request:** *(điền link PR của TV5 sau khi mở trên GitHub)*
-- **Commit SHA:** *(điền SHA sau khi `git commit` & `git push`)*
+- **Pull Request:** https://github.com/khanh2k33lk27ht-ai/student-coworking-booking/pull/6
+- **Commit SHA:** `3d9b7f4` (commit chính chứa API, UI, unit test và tài liệu TV5)
 - **Kết quả kiểm thử tự động (local):**
-  - `npm test -w backend`: *(dán kết quả chạy sau commit cuối)*
-  - `npm run build -w frontend`: *(dán kết quả chạy sau commit cuối)*
+  - `npm test -w backend`: 13/13 pass (`fail 0`, `1706.5696ms`)
+  - `npm run build -w frontend`: build thành công (`44 modules transformed`, `717ms`)
 - **Ghi chú bàn giao:** Mặc định giao diện đang bật công tắc `Dùng dữ liệu mẫu (Mock)` để test độc lập khi chưa có auth TV1 và `transitionBooking` TV4; sau khi nhóm ghép xong sẽ tắt mặc định (`useState(false)`) và cập nhật kết quả integration vào bảng Test case ở trên.
