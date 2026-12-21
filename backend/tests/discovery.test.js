@@ -122,6 +122,8 @@ test('repository listSpaces builds active-only parameterized SQL with escaped LI
   assert.match(db.calls[0].sql, /s\.is_active = true/);
   assert.match(db.calls[0].sql, /a_f\.is_active = true/);
   assert.match(db.calls[0].sql, /ts_f\.is_active = true/);
+  assert.match(db.calls[0].sql, /ts_f\.start_local >= s\.opens_at/);
+  assert.match(db.calls[0].sql, /ts_f\.end_local <= s\.closes_at/);
   assert.deepEqual(db.calls[0].params, ['%100\\%\\_%', 1, '09:00']);
   assert.match(db.calls[1].sql, /ORDER BY s\.id ASC/);
   assert.deepEqual(db.calls[1].params, ['%100\\%\\_%', 1, '09:00', 10, 10]);
@@ -160,7 +162,11 @@ test('repository getSpace filters inactive space and returns only active ordered
   const repo = createDiscoveryRepository(db);
   const detail = await repo.getSpaceById(1);
   assert.equal(validateResponseExample('getSpace', 200, { data: detail }), true);
-  assert.match(db.calls[1].sql, /space_id = \$1 AND is_active = true/);
+  assert.match(db.calls[1].sql, /space_id = \$1/);
+  assert.match(db.calls[1].sql, /is_active = true/);
+  assert.match(db.calls[1].sql, /start_local >= \$2::time/);
+  assert.match(db.calls[1].sql, /end_local <= \$3::time/);
+  assert.deepEqual(db.calls[1].params, [1, '08:00:00', '10:00:00']);
   assert.match(db.calls[1].sql, /ORDER BY start_local ASC, id ASC/);
 });
 

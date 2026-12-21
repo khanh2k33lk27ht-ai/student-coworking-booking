@@ -71,6 +71,8 @@ function buildListFilters({ q, amenityId, startLocal }) {
         WHERE ts_f.space_id = s.id
           AND ts_f.is_active = true
           AND ts_f.start_local = ${p}::time
+          AND ts_f.start_local >= s.opens_at
+          AND ts_f.end_local <= s.closes_at
       )`
     );
     slotSelect = `(
@@ -79,6 +81,8 @@ function buildListFilters({ q, amenityId, startLocal }) {
       WHERE ts_m.space_id = s.id
         AND ts_m.is_active = true
         AND ts_m.start_local = ${p}::time
+        AND ts_m.start_local >= s.opens_at
+        AND ts_m.end_local <= s.closes_at
       ORDER BY ts_m.id ASC
       LIMIT 1
     ) AS matching_slot_id`;
@@ -168,9 +172,12 @@ export function createDiscoveryRepository(db = getPool) {
     const slotsResult = await exec(
       `SELECT id, space_id, start_local, end_local, is_active
        FROM time_slots
-       WHERE space_id = $1 AND is_active = true
+       WHERE space_id = $1
+         AND is_active = true
+         AND start_local >= $2::time
+         AND end_local <= $3::time
        ORDER BY start_local ASC, id ASC`,
-      [spaceId]
+      [spaceId, spaceRow.opens_at, spaceRow.closes_at]
     );
 
     return {

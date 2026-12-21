@@ -45,6 +45,8 @@ export default function DiscoveryPage() {
     const id = Number(searchParams.get('spaceId'));
     return Number.isInteger(id) && id > 0 ? id : null;
   });
+  // Preserve deep-linked spaceId (e.g. returning from TV4 409 conflict) even if it sits beyond page 1.
+  const pinnedSpaceIdRef = useRef(selectedSpaceId);
   const [detailDate, setDetailDate] = useState(() => searchParams.get('date') || '');
   const [detailSlotId, setDetailSlotId] = useState(() => {
     const id = Number(searchParams.get('slotId'));
@@ -133,6 +135,7 @@ export default function DiscoveryPage() {
         }
 
         setSelectedSpaceId((prev) => {
+          if (pinnedSpaceIdRef.current && prev === pinnedSpaceIdRef.current) return prev;
           if (items.length === 0) return null;
           if (prev && items.some((sp) => sp.id === prev)) return prev;
           return items[0].id;
@@ -156,22 +159,25 @@ export default function DiscoveryPage() {
     const next = new URLSearchParams();
     if (appliedQ.trim()) next.set('q', appliedQ.trim());
     if (amenityId) next.set('amenityId', amenityId);
-    if (filterDate) next.set('date', filterDate);
+    const activeDate = filterDate || detailDate;
+    if (activeDate) next.set('date', activeDate);
     if (startLocal) next.set('startLocal', startLocal);
     if (onlyAvailable) next.set('onlyAvailable', 'true');
     if (page > 1) next.set('page', String(page));
     if (selectedSpaceId) next.set('spaceId', String(selectedSpaceId));
     if (detailSlotId) next.set('slotId', String(detailSlotId));
     setSearchParams(next, { replace: true });
-  }, [appliedQ, amenityId, filterDate, startLocal, onlyAvailable, page, selectedSpaceId, detailSlotId, setSearchParams]);
+  }, [appliedQ, amenityId, filterDate, detailDate, startLocal, onlyAvailable, page, selectedSpaceId, detailSlotId, setSearchParams]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
+    pinnedSpaceIdRef.current = null;
     setPage(1);
     setAppliedQ(qInput);
   };
 
   const handleToggleOnlyAvailable = (checked) => {
+    pinnedSpaceIdRef.current = null;
     setPage(1);
     setOnlyAvailable(checked);
     if (checked) {
@@ -181,12 +187,14 @@ export default function DiscoveryPage() {
   };
 
   const handleToggleAmenity = (id) => {
+    pinnedSpaceIdRef.current = null;
     setPage(1);
     const idStr = String(id);
     setAmenityId((prev) => (prev === idStr ? '' : idStr));
   };
 
   const handleResetFilters = () => {
+    pinnedSpaceIdRef.current = null;
     setQInput('');
     setAppliedQ('');
     setAmenityId('');
@@ -199,6 +207,7 @@ export default function DiscoveryPage() {
   };
 
   const handleSelectSpace = (id) => {
+    pinnedSpaceIdRef.current = null;
     setSelectedSpaceId(id);
     setDetailSlotId(null);
     if (window.innerWidth <= 1020) {
@@ -206,7 +215,8 @@ export default function DiscoveryPage() {
     }
   };
 
-  const handleDetailSelectionChange = useCallback(({ slotId: nextSlotId }) => {
+  const handleDetailSelectionChange = useCallback(({ date: nextDate, slotId: nextSlotId }) => {
+    setDetailDate(nextDate || '');
     setDetailSlotId(nextSlotId ?? null);
   }, []);
 
@@ -243,6 +253,7 @@ export default function DiscoveryPage() {
               max={dateBounds.max}
               value={filterDate}
               onChange={(e) => {
+                pinnedSpaceIdRef.current = null;
                 setPage(1);
                 setFilterDate(e.target.value);
               }}
@@ -255,6 +266,7 @@ export default function DiscoveryPage() {
               className="ss-select"
               value={startLocal}
               onChange={(e) => {
+                pinnedSpaceIdRef.current = null;
                 setPage(1);
                 setStartLocal(e.target.value);
               }}
@@ -287,6 +299,7 @@ export default function DiscoveryPage() {
               type="button"
               className={`disc-chip${!amenityId ? ' active' : ''}`}
               onClick={() => {
+                pinnedSpaceIdRef.current = null;
                 setPage(1);
                 setAmenityId('');
               }}
