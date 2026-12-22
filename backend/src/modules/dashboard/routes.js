@@ -1,4 +1,7 @@
 import { makeRouter } from '../../http/router.js';
-// TV8: implement handlers by operationId below. Unimplemented operations return 501.
-const handlers = {};
-export default makeRouter('dashboard', handlers);
+import { ok } from '../../http/respond.js';
+import { getStats } from './service.js';
+
+export default makeRouter('dashboard', {
+  getStats: async (req, res) => ok(res, await getStats(req.validated.query))
+});
