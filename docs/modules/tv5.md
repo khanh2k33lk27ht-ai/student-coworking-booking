@@ -1,4 +1,11 @@
 # TV5 — Quản lý đơn
+
+## Bản tích hợp ngày 23/12/2026
+
+Ca M1–M6 dùng HTTP thật. Cả hai route chỉ gọi API. Khi thao tác thành công, hiển thị trạng thái server trả về và tải lại danh sách. Khi nhận 404/409, giữ thông báo lỗi và truy vấn lại. Sinh viên dùng getMyBooking, admin xem DTO trong adminListBookings.
+
+Mã tích hợp ban đầu `cc0059c`, hồi quy cuối `c907ca8`. Xem [báo cáo 51 ca](../testing/test-report.md) và [log thực thi](../testing/evidence/npm-test-c907ca8.txt). Kết quả có ngày hoặc SHA khác là lịch sử kiểm thử của nhánh module.
+
 WBS 1.5; PBI-05. Lịch cá nhân, hủy, duyệt và từ chối.
 
 ## Phạm vi / FR / User story
@@ -78,30 +85,30 @@ Module TV5 phụ trách quản lý vòng đời xem, hủy, duyệt và từ ch�
 - Dùng TV4 `transitionBooking` cho approve/reject/cancel; không update `status` trực tiếp. UI hiển thị kết quả và trạng thái hiện hành.
 - Viết SRS, US/AC và RTM gọn; test từng state, role, hủy nhả chỗ.
 
-**Bàn giao / phụ thuộc:** Mock DTO và `transitionBooking` trong unit/dev (UI có công tắc Mock để kiểm thử độc lập); nối API thật khi TV1 (auth/session) và TV4 (`transitionBooking`) hoàn thành.
+Cần cookie TV1 và BookingService TV4. Chỉ test đơn vị được tiêm hàm giả.
 
 ## Test case module
-> Lưu ý: Chỉ ghi `Pass` kèm `Evidence SHA` sau khi chạy thực tế trên commit đã push. Các test integration phụ thuộc DB thật, auth TV1 và `transitionBooking` TV4 giữ `Not run` cho tới khi ghép tích hợp.
+Kết quả dưới đây ghi theo SHA local. Chưa push lên GitHub.
 
 | TC ID | US/FR | Input / steps | Expected | Actual | Status | Evidence SHA |
 |---|---|---|---|---|---|---|
-| TC-TV5-01 | US-TV5-01 / FR-TV5-01 | `STUDENT` gọi `listMyBookings` với `page=1, limit=20`, lọc `status`, `date`. | Trả `200`, chỉ gồm đơn của user đó và đúng `meta` phân trang. | Unit test `listMyBookings` chạy local pass (`backend/tests/booking-management.test.js`); chờ commit SHA & integration. | Not run | |
-| TC-TV5-02 | US-TV5-01 / FR-TV5-02 | `STUDENT` gọi `getMyBooking` với `id` đơn thuộc chính mình. | Trả `200` kèm đầy đủ thông tin đơn theo schema OpenAPI. | Chờ chạy integration với DB thật. | Not run | |
-| TC-TV5-03 | US-TV5-01 / FR-TV5-02 | `STUDENT` gọi `getMyBooking` với `id` không tồn tại hoặc thuộc sinh viên khác. | Trả `404 Not Found`, không lộ dữ liệu đơn của người khác. | Unit test `getMyBooking` trả 404 chạy local pass; chờ commit SHA & integration. | Not run | |
-| TC-TV5-04 | US-TV5-02 / FR-TV5-03 | `STUDENT` gọi `cancelMyBooking` trên đơn của mình ở trạng thái `PENDING` và `CONFIRMED` trước `start_at` (có/không có `reason`). | Gọi TV4 `transitionBooking(CANCEL)`, trả `200`, trạng thái thành `CANCELLED`. | Unit test `cancelMyBooking` gọi `transitionBooking(CANCEL)` chạy local pass; chờ commit SHA & integration TV4. | Not run | |
-| TC-TV5-05 | US-TV5-02 / FR-TV5-03 | `STUDENT` gọi `cancelMyBooking` với đơn của người khác (`404`), hoặc đơn `IN_USE`/`COMPLETED`/`EXPIRED`/`REJECTED`/`CANCELLED`, hoặc đã quá `start_at`. | Sai owner trả `404`; sai state/quá giờ bị từ chối theo quy tắc TV4 (`409`), không đổi trạng thái trái phép. | Chờ chạy integration với TV4 `transitionBooking`. | Not run | |
-| TC-TV5-06 | US-TV5-02 / FR-TV5-03 | Sau khi hủy đơn `PENDING`/`CONFIRMED` (hoặc admin từ chối `PENDING`), kiểm tra đặt lại đúng ghế + khung giờ đó (BR01–03). | Chỗ được nhả; đơn mới đặt thành công, không bị `409 Conflict`. | Chờ chạy integration với TV4 (create + transitionBooking) và PostgreSQL. | Not run | |
-| TC-TV5-07 | US-TV5-03 / FR-TV5-04 | `ADMIN` gọi `adminListBookings` kèm bộ lọc `status`, `date`, `spaceId`, `userId`, `page`, `limit`. | Trả `200`, mỗi item có `booking` + `student`, đúng bộ lọc và `meta`. | Unit test `adminListBookings` chạy local pass; chờ commit SHA & integration. | Not run | |
-| TC-TV5-08 | US-TV5-03 / FR-TV5-04,05,06 | `STUDENT` hoặc chưa đăng nhập gọi `adminListBookings` / `approveBooking` / `rejectBooking`. | Chưa đăng nhập trả `401`; sai vai trò `STUDENT` trả `403`. | Chờ chạy integration với auth middleware TV1. | Not run | |
-| TC-TV5-09 | US-TV5-04 / FR-TV5-05,06 | `ADMIN` gọi `approveBooking` (không body) và `rejectBooking` (`{ reason: "..." }`) trên đơn `PENDING` trước `start_at`. | Gọi TV4 `transitionBooking(APPROVE/REJECT)`, trả `200`, chuyển `CONFIRMED` / `REJECTED` và lưu `reason`. | Unit test `approveBooking`/`rejectBooking` chạy local pass; chờ commit SHA & integration TV4. | Not run | |
-| TC-TV5-10 | US-TV5-04 / FR-TV5-05,06 | `ADMIN` gọi `rejectBooking` thiếu `reason` hoặc `reason` rỗng; gọi `approve`/`reject` trên đơn không phải `PENDING` hoặc đã quá `start_at`. | Thiếu/rỗng `reason` trả `400`; sai state hoặc quá `start_at` bị từ chối (đồng bộ `EXPIRED` nếu quá giờ). | Chờ chạy integration với validator + TV4 `transitionBooking`. | Not run | |
-| TC-TV5-11 | US-TV5-02,04 / FR-TV5-03,06 | Kiểm tra mã nguồn `booking-management/service.js` đảm bảo không có câu lệnh SQL `UPDATE bookings SET status = ...` trực tiếp. | Toàn bộ thay đổi trạng thái ủy quyền qua `transitionBooking` của TV4. | Đã kiểm tra trong `service.js`; chờ commit SHA để ghi nhận. | Not run | |
-| TC-TV5-12 | US-TV5-01..04 / FR-TV5-07 | Mở `/student/bookings` và `/admin/bookings` trên trình duyệt, chuyển qua lại giữa 2 route, lọc danh sách, xem chi tiết, hủy/duyệt/từ chối (chế độ Mock và sau đó API thật). | Hiển thị đúng vai trò theo route, không trắng trang, cập nhật trạng thái và thông báo kết quả/lỗi rõ ràng. | Đã kiểm tra UI chế độ Mock trên Vite dev server; chờ nối API thật. | Not run | |
+| TC-TV5-01 | US-TV5-01 / FR-TV5-01 | `STUDENT` gọi `listMyBookings` với `page=1, limit=20`, lọc `status`, `date`. | Trả `200`, chỉ gồm đơn của user đó và đúng `meta` phân trang. | HTTP 200, lọc ngày và trạng thái trả đúng một đơn | Pass | cc0059c |
+| TC-TV5-02 | US-TV5-01 / FR-TV5-02 | `STUDENT` gọi `getMyBooking` với `id` đơn thuộc chính mình. | Trả `200` kèm đầy đủ thông tin đơn theo schema OpenAPI. | HTTP 200, kiểm schema và thời điểm nhận/trả | Pass | cc0059c |
+| TC-TV5-03 | US-TV5-01 / FR-TV5-02 | `STUDENT` gọi `getMyBooking` với `id` không tồn tại hoặc thuộc sinh viên khác. | Trả `404 Not Found`, không lộ dữ liệu đơn của người khác. | Sai chủ 404 | Pass | cc0059c |
+| TC-TV5-04 | US-TV5-02 / FR-TV5-03 | `STUDENT` gọi `cancelMyBooking` trên đơn của mình ở trạng thái `PENDING` và `CONFIRMED` trước `start_at` (có/không có `reason`). | Gọi TV4 `transitionBooking(CANCEL)`, trả `200`, trạng thái thành `CANCELLED`. | Hủy PENDING kèm lý do và CONFIRMED trả 200 | Pass | cc0059c |
+| TC-TV5-05 | US-TV5-02 / FR-TV5-03 | `STUDENT` gọi `cancelMyBooking` với đơn của người khác (`404`), hoặc đơn `IN_USE`/`COMPLETED`/`EXPIRED`/`REJECTED`/`CANCELLED`, hoặc đã quá `start_at`. | Sai owner trả `404`; sai state/quá giờ bị từ chối theo quy tắc TV4 (`409`), không đổi trạng thái trái phép. | Sai chủ 404. IN_USE, COMPLETED, EXPIRED, REJECTED, CANCELLED trả 409 | Pass | 3f31bf2 |
+| TC-TV5-06 | US-TV5-02 / FR-TV5-03 | Sau khi hủy đơn `PENDING`/`CONFIRMED` (hoặc admin từ chối `PENDING`), kiểm tra đặt lại đúng ghế + khung giờ đó (BR01–03). | Chỗ được nhả; đơn mới đặt thành công, không bị `409 Conflict`. | Đặt lại 201 sau hủy và từ chối | Pass | cc0059c |
+| TC-TV5-07 | US-TV5-03 / FR-TV5-04 | `ADMIN` gọi `adminListBookings` kèm bộ lọc `status`, `date`, `spaceId`, `userId`, `page`, `limit`. | Trả `200`, mỗi item có `booking` + `student`, đúng bộ lọc và `meta`. | Lọc đồng thời cả 6 tham số trả đúng đơn | Pass | cc0059c |
+| TC-TV5-08 | US-TV5-03 / FR-TV5-04,05,06 | `STUDENT` hoặc chưa đăng nhập gọi `adminListBookings` / `approveBooking` / `rejectBooking`. | Chưa đăng nhập trả `401`; sai vai trò `STUDENT` trả `403`. | Không phiên 401, STUDENT 403 | Pass | cc0059c |
+| TC-TV5-09 | US-TV5-04 / FR-TV5-05,06 | `ADMIN` gọi `approveBooking` (không body) và `rejectBooking` (`{ reason: "..." }`) trên đơn `PENDING` trước `start_at`. | Gọi TV4 `transitionBooking(APPROVE/REJECT)`, trả `200`, chuyển `CONFIRMED` / `REJECTED` và lưu `reason`. | 200, lưu lý do từ chối và trạng thái | Pass | cc0059c |
+| TC-TV5-10 | US-TV5-04 / FR-TV5-05,06 | `ADMIN` gọi `rejectBooking` thiếu `reason` hoặc `reason` rỗng; gọi `approve`/`reject` trên đơn không phải `PENDING` hoặc đã quá `start_at`. | Thiếu/rỗng `reason` trả `400`; sai state hoặc quá `start_at` bị từ chối (đồng bộ `EXPIRED` nếu quá giờ). | Lý do trống 400, duyệt lặp và sau hạn 409 | Pass | cc0059c |
+| TC-TV5-11 | US-TV5-02,04 / FR-TV5-03,06 | Kiểm tra mã nguồn `booking-management/service.js` đảm bảo không có câu lệnh SQL `UPDATE bookings SET status = ...` trực tiếp. | Toàn bộ thay đổi trạng thái ủy quyền qua `transitionBooking` của TV4. | Không có SQL đổi trạng thái trong TV5 | Pass | cc0059c |
+| TC-TV5-12 | US-TV5-01..04 / FR-TV5-07 | Mở `/student/bookings` và `/admin/bookings` trên trình duyệt, chuyển qua lại giữa 2 route, lọc danh sách, xem chi tiết, hủy/duyệt/từ chối qua API thật. | Hiển thị đúng vai trò theo route, không trắng trang, cập nhật trạng thái và thông báo kết quả/lỗi rõ ràng. | Edge đọc chi tiết, lọc, duyệt, hủy, từ chối và kiểm guard | Pass | cc0059c |
 
-## Minh chứng / PR
+## Lịch sử minh chứng trên nhánh TV5
 - **Pull Request:** https://github.com/khanh2k33lk27ht-ai/student-coworking-booking/pull/6
 - **Commit SHA:** `3d9b7f4` (commit chính chứa API, UI, unit test và tài liệu TV5)
 - **Kết quả kiểm thử tự động (local):**
   - `npm test -w backend`: 13/13 pass (`fail 0`, `1706.5696ms`)
   - `npm run build -w frontend`: build thành công (`44 modules transformed`, `717ms`)
-- **Ghi chú bàn giao:** Mặc định giao diện đang bật công tắc `Dùng dữ liệu mẫu (Mock)` để test độc lập khi chưa có auth TV1 và `transitionBooking` TV4; sau khi nhóm ghép xong sẽ tắt mặc định (`useState(false)`) và cập nhật kết quả integration vào bảng Test case ở trên.
+- Trên Edge, dùng hai hồ sơ riêng cho STUDENT và ADMIN.

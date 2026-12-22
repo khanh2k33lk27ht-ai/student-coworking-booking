@@ -1,7 +1,7 @@
 # Kiểm thử liên module / E2E
-TV6 điều phối, mọi TV đóng góp. Test smoke backend ở `backend/tests/`. Bốn kịch bản dưới đây chạy trên **bản tích hợp** với PostgreSQL thật (xem [test-plan](../docs/testing/test-plan.md)). Chỉ ghi kết quả thật vào `docs/testing/test-report.md`; script E2E tự động được đưa vào thư mục này khi API đã triển khai. Trạng thái hiện tại: **Not run** (TV1/TV2/TV4 chưa bàn giao nền).
+Chạy `npm test` hoặc `node --test backend/tests/integration.test.js` với [biến QA](../docs/deployment-guide.md). Xem [kết quả](../docs/testing/test-report.md). Các bước đi qua Express, cookie thật và PostgreSQL.
 
-Dữ liệu chung: DB vừa `db:init` + `db:seed`; 1 ADMIN, 2 STUDENT (SV-A, SV-B); thời gian kiểm soát bằng clock injection khi cần mốc `start`, `start+15 phút`, `end`.
+Suite tự migrate và seed tài nguyên trong schema tạm. Tạo admin với scrypt, đăng ký hai sinh viên qua HTTP. Clock Date và setInterval chỉ được điều khiển trong tiến trình test.
 
 ## E2E-01 — Luồng chính: đăng ký → tìm → đặt → duyệt → check-in/out
 | Bước | Thao tác (operationId) | Kết quả mong đợi |

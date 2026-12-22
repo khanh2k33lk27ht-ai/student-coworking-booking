@@ -1,5 +1,5 @@
 # API Contract v1.0 — chốt để code song song
-Nguồn chuẩn duy nhất: [openapi.json](openapi.json). Đây là hợp đồng **đề xuất đã khóa để nhóm triển khai**, chưa phải kết quả hoạt động nghiệp vụ. Mọi thay đổi phá contract cần TV1/2/3/4 và owner liên quan review. TV8 quản lý OpenAPI, TV3 API client, TV4 booking interface.
+Nguồn chuẩn duy nhất: [openapi.json](openapi.json). Bản tích hợp dùng cùng hợp đồng v1 cho 42 operation. Mọi thay đổi phá contract cần TV1/2/3/4 và owner liên quan review. TV8 quản lý OpenAPI, TV3 API client, TV4 booking interface.
 - REST prefix /api/v1; JSON UTF-8, camelCase DTO; SQL snake_case; ID integer dương.
 - Success: `{"data": ...}`; list phân trang: `{"data":[...],"meta":{"page":1,"limit":20,"total":0}}`; 201 tạo, 200 đọc/sửa/action; không 204 để đơn giản client.
 - Error: `{"code":"SEAT_UNAVAILABLE","message":"Ghế đã hết chỗ","details":{}}`; details tùy chọn, issues [{field,message}]. Không dùng 200 cho lỗi. 400 input, 401 login, 403 quyền/origin, 404 không tồn tại/không sở hữu, 409 trùng/state/conflict, 501 chưa làm. Xem Error enum và `x-error-codes` của từng operation trong OpenAPI. 
@@ -62,7 +62,7 @@ const { data: items, meta } = await request('listMyBookings',{query:{page:1,limi
 Thay date bằng ngày đặt hợp lệ. Tránh hardcode URL riêng; sử dụng operationId. Nếu API chưa hoàn thành, dùng mock cục bộ trong test, không để mock success trên API thật.
 
 ## Backend: triển khai theo operationId
-Trong modules/<module>/routes.js, import handler từ service/controller riêng, gắn vào object handlers. makeRouter tự lấy method/path/role từ contract, thêm origin và auth guard. Auth chưa hoàn thành = fail closed; TV1 phải viết middleware trước khi functional test. Sử dụng ok/created/list/AppError ở http/respond.js. makeRouter kiểm schema request theo OpenAPI và chuẩn hóa `req.validated = {path,query,body}`; dùng req.validated thay dữ liệu thô. Handler vẫn phải kiểm guard nghiệp vụ/ownership và gọi service; repository chỉ làm data access.
+Trong modules/<module>/routes.js, import handler từ service/controller riêng, gắn vào object handlers. makeRouter tự lấy method/path/role từ contract, thêm origin và auth guard. requireAuth đọc phiên, kiểm tài khoản và token_version. Sử dụng ok/created/list/AppError ở http/respond.js. makeRouter kiểm schema request theo OpenAPI và chuẩn hóa `req.validated = {path,query,body}`; dùng req.validated thay dữ liệu thô. Handler vẫn phải kiểm guard nghiệp vụ/ownership và gọi service; repository chỉ làm data access.
 ```js
 const handlers = {
   // listMyBookings: async (req, res) => { ... }

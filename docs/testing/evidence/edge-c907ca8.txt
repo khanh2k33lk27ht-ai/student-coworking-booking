@@ -1,0 +1,100 @@
+Edge headless trên bản build c907ca8, 23/12/2026
+main là chiều rộng vùng nội dung. w là chiều rộng tài liệu. h là tiêu đề.
+Bỏ qua GET /me 401 khi chưa đăng nhập. Đo trên viewport 1300 và 390 px.
+1300 /student/profile {"main":1064,"w":1300,"h":"Hồ sơ cá nhân"}
+1300 /admin/users {"main":1064,"w":1300,"h":"Quản lý tài khoản"}
+390 /admin/users {"main":390,"w":390,"h":"Quản lý tài khoản"}
+390 /student/profile {"main":390,"w":390,"h":"Hồ sơ cá nhân"}
+1300 /admin/resources {"main":1064,"w":1300,"h":"Quản lý tài nguyên"}
+1300 /student/discovery {"main":1064,"w":1300,"h":"Tìm chỗ học"}
+390 /admin/resources {"main":390,"w":390,"h":"Quản lý tài nguyên"}
+390 /student/discovery {"main":390,"w":390,"h":"Tìm chỗ học"}
+1300 /admin/bookings {"main":1064,"w":1300,"h":"Quản lý đơn đặt chỗ"}
+1300 /student/booking?spaceId=1&date=2026-12-24&seatId=1&slotId=1 {"main":720,"w":1300,"h":"Xác nhận đặt chỗ"}
+390 /admin/bookings {"main":390,"w":390,"h":"Quản lý đơn đặt chỗ"}
+390 /student/booking?spaceId=1&date=2026-12-24&seatId=1&slotId=1 {"main":390,"w":390,"h":"Xác nhận đặt chỗ"}
+1300 /admin/check-in-out {"main":560,"w":1300,"h":"Check-in / out"}
+390 /admin/check-in-out {"main":390,"w":390,"h":"Check-in / out"}
+1300 /student/bookings {"main":1064,"w":1300,"h":"Lịch đặt chỗ của tôi"}
+390 /student/bookings {"main":390,"w":390,"h":"Lịch đặt chỗ của tôi"}
+1300 /admin/maintenance {"main":1064,"w":1300,"h":"Bảo trì"}
+390 /admin/maintenance {"main":390,"w":390,"h":"Bảo trì"}
+1300 /student/violations {"main":1064,"w":1300,"h":"Báo vi phạm"}
+390 /student/violations {"main":390,"w":390,"h":"Báo vi phạm"}
+1300 /admin/violations {"main":1064,"w":1300,"h":"Xử lý vi phạm"}
+390 /admin/violations {"main":390,"w":390,"h":"Xử lý vi phạm"}
+1300 /admin/dashboard {"main":1064,"w":1300,"h":"Tổng quan đặt chỗ"}
+390 /admin/dashboard {"main":390,"w":390,"h":"Tổng quan đặt chỗ"}
+http://127.0.0.1:58118/admin/dashboard Tổng quan đặt chỗ
+Giờ Việt Nam · UTC+7
+Từ ngày
+Đến ngày
+Không gian học
+Tất cả không gian
+Không gian mẫu A
+Phòng học B
+HUST QA
+Áp dụng
+Đặt lại
+
+24/12/2026 – 24/12/2026 · Tất cả không gian
+
+Tổng lượt đặt
+8
+Chờ duyệt
+0
+Đang sử dụng
+0
+Hoàn thành
+0
+Tỷ lệ vắng mặt
+N/A
+Lượt đặt theo ngày
+8
+24/12
+Lượt đặt theo không gian
+Không gian mẫu A
+8
+Tổng cộng
+8
+Trạng thái đơn đặt chỗ
+Chờ duyệt
+0
+Đã xác nhận
+0
+Đang sử dụng
+0
+Đã hủy
+5
+Bị từ chối
+3
+Hết hạn
+0
+Vắng mặt
+0
+Hoàn thành
+0
+
+Tỷ lệ vắng mặt tính trên các đơn vắng mặt, đang sử dụng và hoàn thành. N/A khi chưa có đơn thuộc ba trạng thái này.
+{
+  from: '2026-12-24',
+  to: '2026-12-24',
+  spaceId: null,
+  total: 8,
+  byStatus: {
+    PENDING: 0,
+    CONFIRMED: 0,
+    IN_USE: 0,
+    CANCELLED: 5,
+    REJECTED: 3,
+    EXPIRED: 0,
+    NO_SHOW: 0,
+    COMPLETED: 0
+  },
+  noShowRate: null,
+  daily: [ { date: '2026-12-24', total: 8 } ],
+  spaces: [ { spaceId: 1, spaceName: 'Không gian mẫu A', total: 8 } ]
+}
+1300 /auth {"main":1064,"w":1300,"h":"Đăng nhập StudySpace"}
+390 /auth {"main":390,"w":390,"h":"Đăng nhập StudySpace"}
+{ errors: [], bad: [] }

@@ -1,12 +1,19 @@
 # TV4 — Đặt chỗ và BookingService
 
+## Bản tích hợp ngày 23/12/2026
+
+Ca B1–B8 đã chạy, gồm tranh chấp HTTP và race với bảo trì trên PostgreSQL. Khi tạo đơn thành công, chuyển thẳng tới `/student/bookings`, hiển thị mã đơn và đọc lại danh sách. Đồng bộ trước khi tra ghế được tái dùng trong cùng một lượt tìm.
+
+Mã tích hợp ban đầu `cc0059c`, hồi quy cuối `c907ca8`. Xem [báo cáo 51 ca](../testing/test-report.md) và [log thực thi](../testing/evidence/npm-test-c907ca8.txt). Kết quả có ngày hoặc SHA khác là lịch sử kiểm thử của nhánh module.
+
+
 **WBS 1.4.1–1.4.3 · PBI-04 · US-04**. Sinh viên muốn giữ một ghế trong một giờ và nhận mã để check-in sau khi quản trị viên duyệt. Nếu người khác vừa giữ ghế, sinh viên cần quay lại đúng phòng và giờ để chọn lại.
 
 ## Yêu cầu và nghiệm thu
 
 | ID | Tác nhân và yêu cầu | Điều kiện đạt |
 |---|---|---|
-| FR-04.1 | Sinh viên xem chỗ đã chọn từ TV3, xác nhận một lần | Hiện phòng, bàn, ghế, ngày và giờ Việt Nam. Thành công hiện mã và PENDING. Khi gặp 409 cho chọn lại. |
+| FR-04.1 | Sinh viên xem chỗ đã chọn từ TV3, xác nhận một lần | Hiện phòng, bàn, ghế, ngày và giờ Việt Nam. Thành công chuyển tới danh sách và hiện mã đơn PENDING. Khi gặp 409 cho chọn lại. |
 | FR-04.2 | Hệ thống kiểm tra và ghi đơn | Tài nguyên hoạt động, slot đúng phòng, trong giờ mở cửa, 60 phút giờ tròn, hôm nay đến hết ngày +7 theo Asia/Ho_Chi_Minh, bắt đầu sau thời điểm kiểm tra. |
 | FR-04.3 | Hệ thống chống trùng và trả khả dụng | Tối đa một đơn giữ chỗ trên mỗi ghế và mỗi sinh viên cùng giờ. TV3 chỉ nhận trạng thái ghế, không có mã đơn hay người đặt. |
 | FR-04.4 | Chủ đơn, quản trị viên và hệ thống chuyển trạng thái | Tuân thủ [BR04–08](../srs/business-rules.md). Sai chủ trả 404, sai quyền 403, hành động lặp hoặc quá hạn trả 409. |
@@ -107,7 +114,7 @@ Mã kiểm thử và triển khai tại `3e7af7c`, nền develop `cd9d10a`. Node
 | 04-06 | 04.4 | Chạm mốc bắt đầu, phút 15, hết giờ và đồng bộ lần hai | Đạt. EXPIRED, NO_SHOW, COMPLETED đúng mốc. Lần hai không cập nhật lại |
 | 04-07 | 04.3–4 | Ép rollback, chạy đua TV7, hủy đơn đã duyệt rồi gỡ block | Đạt. Rollback giữ nguyên đơn, không có chỗ vừa bị chặn vừa có đơn hoạt động. Gỡ block không phục hồi đơn |
 | 04-08 | 04.1 | Chrome với API đọc TV3 `d252e52`, handler TV4 và PostgreSQL | Đạt trong môi trường test. Nhận 201 và mã, 409 khi ghế bị đặt trước, quay lại đúng slot trên màn hình 375 px |
-| 04-09 | 04.1–4 | Đăng nhập thật và đặt qua router sản phẩm | Chờ TV1. Không có Origin trả 403. Có Origin hợp lệ trả 501 AUTH_NOT_IMPLEMENTED trên develop hiện tại |
+| 04-09 | 04.1–4 | Đăng nhập thật và đặt qua router sản phẩm | 201 PENDING trong E2E-01, không phiên 401, sai vai trò 403 tại cc0059c |
 
 Hai ca HTTP đồng thời và kiểm thử Chrome dùng danh tính cố định **chỉ trong môi trường test**. Truy vấn, ghi đơn và giao dịch dùng PostgreSQL thật. Cần chạy lại luồng đăng nhập, chọn ghế, đặt và xem đơn sau khi TV1, TV3 và TV5 được tích hợp.
 

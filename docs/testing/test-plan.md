@@ -37,7 +37,7 @@ Căn cứ: WBS chốt 19/12/2026, [business rules](../srs/business-rules.md), [A
 Bảng này là kế hoạch; số ca thực tế ghi trong test-report, không chạy thêm ca chỉ để cho đủ số.
 
 ## 5. Dữ liệu và môi trường
-- Node.js 22+, PostgreSQL local, DB riêng cho test; trước mỗi lượt chạy chính: `npm run db:init` rồi `npm run db:seed` để dữ liệu sạch và ID ổn định (TV2).
+- Node.js 22+, PostgreSQL riêng cho test. Các suite tự tạo schema biệt lập, chạy migration và fixture. Không chạy db:init trên DB đang có dữ liệu. Xem [hướng dẫn QA](../deployment-guide.md).
 - Tài khoản: 1 ADMIN và 2 STUDENT theo seed của TV1/TV2; không commit mật khẩu thật.
 - Test thời gian: dùng clock injection (`options.now`), không `sleep`. Mỗi ca biên giờ tạo đơn có `start_at` cố định rồi gọi service với `now` = start−1 s, start, start+14:59, start+15:00, end−1 s, end.
 - Test tranh chấp: hai request đồng thời thật (Promise.all hoặc hai tiến trình) trên DB thật; kiểm cả không có đơn mồ côi.

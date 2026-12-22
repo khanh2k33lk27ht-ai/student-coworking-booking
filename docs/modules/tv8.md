@@ -1,8 +1,15 @@
 # TV8 · Thống kê đặt chỗ và tích hợp
 
+## Bản tích hợp ngày 23/12/2026
+
+Ca S1–S3 đã chạy. Bản c907ca8 đã xác minh chiều rộng nội dung 390 px trên viewport 390 px, 1064 px trên viewport 1300 px. Báo cáo API trên dữ liệu E2E có 9 đơn và tỷ lệ 1/3. Dữ liệu riêng trên Edge ngày 24/12 có 8 đơn gồm 5 hủy và 3 từ chối, mẫu số 0 hiển thị N/A. Xem hướng dẫn chạy và test trong [Deployment Guide](../deployment-guide.md).
+
+Mã tích hợp ban đầu `cc0059c`, hồi quy cuối `c907ca8`. Xem [báo cáo 51 ca](../testing/test-report.md) và [log thực thi](../testing/evidence/npm-test-c907ca8.txt). Kết quả có ngày hoặc SHA khác là lịch sử kiểm thử của nhánh module.
+
+
 **PBI-08 · WBS 1.8 · `feature/tv8-dashboard` · Người review dự kiến TV1**
 
-Quản trị viên xem lượng đặt chỗ theo ngày bắt đầu, không gian và trạng thái để biết thời điểm đông khách và tỷ lệ vắng mặt. TV8 đã triển khai API và màn hình tại `/admin/dashboard`. Nhánh này vẫn trả **501** khi truy cập thật vì TV1 chưa xác thực phiên. Số liệu trên ảnh minh họa UI02 và UI03 đến từ fixture trình duyệt.
+Quản trị viên xem lượng đặt chỗ theo ngày bắt đầu, không gian và trạng thái để biết thời điểm đông khách và tỷ lệ vắng mặt. TV8 đã triển khai API và màn hình tại `/admin/dashboard`. Ảnh UI02 và UI03 ở phần lịch sử dùng fixture.
 
 | WBS | Phần bàn giao | Tình trạng |
 |---|---|---|
@@ -60,12 +67,12 @@ Các mã dưới đây dùng cho truy vết nội bộ PBI-08. TV5 đối chiế
 
 ## Chạy tại máy cá nhân
 
-Dùng Node.js 22+, npm và PostgreSQL riêng. Ở thư mục gốc, chạy `npm ci`. Cấu hình `backend/.env` theo mẫu với `DATABASE_URL` và `APP_ORIGIN`. Chỉ chạy `npm run db:init` một lần trên DB trống của mình rồi `npm run db:seed`. Seed hiện chỉ có tài nguyên. Không lưu thông tin đăng nhập vào Git.
+Dùng Node.js 22+, npm và PostgreSQL riêng. Ở thư mục gốc, chạy `npm ci`. Cấu hình `backend/.env` theo mẫu với `DATABASE_URL` và `APP_ORIGIN`. Chỉ chạy `npm run db:init` một lần trên DB trống của mình rồi `npm run db:seed`. Đặt khóa phiên và ba mật khẩu demo, chạy `npm run db:accounts`. Không lưu thông tin đăng nhập vào Git.
 
 1. Chạy `npm run dev:backend` và `npm run dev:frontend` ở hai terminal.
-2. Kiểm tra [health DB](http://localhost:3000/api/v1/health/db), mở [Dashboard](http://localhost:5173/admin/dashboard). Vite chuyển tiếp /api đến Express. Hiện thấy thông báo xác thực chưa sẵn sàng. Khi TV1 và TV2 có tài khoản demo, đăng nhập ADMIN tại /auth rồi mở lại Dashboard.
+2. Kiểm tra [health DB](http://localhost:3000/api/v1/health/db), mở [Dashboard](http://localhost:5173/admin/dashboard). Vite chuyển tiếp /api đến Express. Đăng nhập ADMIN tại /auth để mở Dashboard.
 3. Chạy `node --test backend/tests/dashboard.test.js` cho riêng TV8 hoặc `npm test` cho toàn bộ backend. Chạy `npm run build` để build frontend.
-4. Để chạy cả ca SQL, đặt biến môi trường **DASHBOARD_TEST_DATABASE_URL** trước bước 3 tới **DB test riêng** có tên kết thúc bằng `_test`, URL không có query, tài khoản có quyền tạo schema. Test tạo schema `tv8_fixture` trong transaction, áp dụng migration và seed rồi rollback. Không dùng chung DB làm việc. Nếu thiếu biến, node:test đánh dấu bỏ qua ca PostgreSQL.
+4. Để chạy cả ca SQL, đặt biến môi trường **DASHBOARD_TEST_DATABASE_URL** trước bước 3 tới **DB test riêng** có tên kết thúc bằng `_test`, URL không có query, tài khoản có quyền tạo schema. Test tạo schema `tv8_fixture` trong transaction, áp dụng migration và fixture độc lập rồi rollback. Không dùng chung DB làm việc. Nếu thiếu biến, node:test đánh dấu bỏ qua ca PostgreSQL.
 
 ## Kết quả ngày 22/12/2026
 
@@ -96,7 +103,7 @@ Mã kiểm tra **`c2127c671e73de1c101afd085dafbfdfff922c8e`**, gồm API `62b3c8
 | UI07 | Danh sách phòng lỗi 501 | Báo lỗi riêng, vẫn có KPI và tải lại được phòng |
 | UI08 | Khoảng 31 ngày, 1 COMPLETED | Cuộn tới cột 31, hiển thị 0% |
 
-### Nghiệm thu còn mở
+### Các mục từng bị chặn ngày 22/12
 
 | ID | Kỳ vọng sau tích hợp | Thực tế và phụ thuộc | Trạng thái |
 |---|---|---|---|
@@ -107,8 +114,6 @@ Mã kiểm tra **`c2127c671e73de1c101afd085dafbfdfff922c8e`**, gồm API `62b3c8
 | IT05 | Đơn đến hạn đổi trạng thái trước thống kê và theo job 60 giây | Gọi trực tiếp syncDueBookings TV4 trả 501, TV6 mới có README job | Blocked |
 | E2E-04 | Bảo trì, hủy, gỡ, báo vi phạm rồi đối chiếu Dashboard | Chờ bản tích hợp TV4/6/7 và dữ liệu chung | Not run |
 
-## Chuẩn bị tích hợp
+## Kết quả tích hợp
 
-- TV3 giữ layout, thông báo starter và API client. Kiểm tra menu sau khi có guard UI. TV5 nhận US/FR/AC và liên kết minh chứng cho RTM. TV6 chạy lại các ca mở với phiên thật và ghi SHA mới.
-- Khi tổng hợp [Design Patterns](../design-patterns.md), TV8 có Repository và phân lớp kiểu MVC một phần. Pool dùng chung của TV2 được tạo khi cần. Chưa xác định Strategy hay Observer nghiệp vụ trong Dashboard.
-- Bổ sung README và [Deployment Guide](../deployment-guide.md) khi có bản tích hợp. Kiểm tra clone máy sạch, env, DB trống, seed hai vai trò, URL, smoke, build và các lỗi còn mở. Rà PR, test report, demo/video, tag và SHA cùng nhóm. Chưa tạo PR, merge hoặc phát hành trong giai đoạn này.
+IT01–IT05 và E2E-04 đã có kiểm tra thay thế tại cc0059c. Xem log HTTP, lifecycle và Edge ở đầu tài liệu.
