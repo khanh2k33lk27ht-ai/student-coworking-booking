@@ -26,7 +26,7 @@ function client(base, covered) {
       body: JSON.stringify(body),
     });
     const result = await response.json();
-    const expected = status ?? (definitions.find(o => o.operationId === name).responses['201'] ? 201 : 200);
+    const expected = status ?? op.successStatus;
     assert.ok([expected].flat().includes(response.status), name + ' ' + response.status + ' ' + result.code);
     validateResponseExample(name, response.status, result);
     if (response.ok) {
@@ -108,7 +108,20 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
       else other = user.id;
     }
     await admin('login', { body: { email, password } });
-    await admin('listSpaces', { status: 403 });
+    // Guards run before validation. None of these requests should reach a mutation.
+    const anonymous = client(base, new Set());
+    for (const [name, op] of Object.entries(operations)) {
+      if (op.module === 'system') continue;
+      if (op.roles.includes('PUBLIC')) {
+        await anonymous(name, { body: {}, status: 400, code: 'INVALID_INPUT' });
+      } else {
+        await anonymous(name, { id: 1, status: 401, code: 'UNAUTHENTICATED' });
+        if (op.roles.length === 1) {
+          const wrongRole = op.roles.includes('ADMIN') ? a : admin;
+          await wrongRole(name, { id: 1, status: 403, code: 'FORBIDDEN' });
+        }
+      }
+    }
     const query = { date, startLocal: '08:00', onlyAvailable: true, limit: 1 };
     const spaces = await a('listSpaces', { query });
     assert.equal(spaces.meta.total, 2);
@@ -124,12 +137,15 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
     assert.equal(order.student.id, student);
     await approve(booking.id);
     assert.equal((await a('listMyBookings', { query: { date } })).data[0].status, 'CONFIRMED');
+    await admin('checkIn', { body: { code: 'BK-0000000000' }, status: 404, code: 'NOT_FOUND' });
+    await admin('checkOut', { body: { code: booking.code }, status: 409, code: 'INVALID_STATE' });
     const body = { code: booking.code };
     clock.setTime(at('07:59:59'));
     await admin('checkIn', { body, status: 400, code: 'INVALID_TIME' });
     clock.setTime(at('08:00:00'));
     const entered = await Promise.all([1, 2].map(() => admin('checkIn', { body, status: [200,409] })));
     assert.deepEqual(entered.map(r => r.data?.status ?? r.code).sort(), ['INVALID_STATE', 'IN_USE']);
+    assert.equal((await a('getMyBooking', { id: booking.id })).data.status, 'IN_USE');
     clock.setTime(at('08:30:00'));
     assert.equal((await admin('checkOut', { body })).data.status, 'COMPLETED');
     const done = (await a('getMyBooking', { id: booking.id })).data;
@@ -174,6 +190,7 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
     await api.job.idle();
     // No read endpoint may implicitly sync before this assertion.
     assert.equal(await state(pending.id), 'EXPIRED');
+    await admin('approveBooking', { id: pending.id, status: 409, code: 'INVALID_STATE' });
     await a('createBooking', { body: key(2), status: 400, code: 'INVALID_TIME' });
     clock.setTime(at('09:15:00'));
     await admin('checkIn', { body: { code: late.code }, status: 409, code: 'INVALID_STATE' });
@@ -226,6 +243,26 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
       REJECTED: 2, IN_USE: 0, CONFIRMED: 0, PENDING: 0 });
     assert.equal(stats.noShowRate, 1 / 3);
     assert.equal((await admin('getStats', { query: { ...range, spaceId: 2 } })).data.noShowRate, null);
+  });
+
+  await t.test('Concurrent HTTP maintenance vs booking cannot leave overlapping holds', async () => {
+    const input = key(6);
+    const [reservation, maintenance] = await Promise.all([
+      a('createBooking', { body: input, status: [201, 409] }),
+      admin('createMaintenance', { body: { ...input, reason, confirm: true, expectedAffectedBookingIds: [] },
+        status: [201, 409] }),
+    ]);
+    if (reservation.data) {
+      assert.equal(maintenance.code, 'IMPACT_CHANGED');
+      assert.equal(await state(reservation.data.id), 'PENDING');
+    } else {
+      assert.equal(reservation.code, 'MAINTENANCE_BLOCKED');
+      assert.equal(maintenance.data.block.active, true);
+    }
+    const { rows } = await pool.query(`
+      SELECT b.id FROM bookings b JOIN maintenance_blocks m USING (seat_id, start_at)
+      WHERE m.active AND b.status IN ('PENDING','CONFIRMED','IN_USE')`);
+    assert.deepEqual(rows, []);
   });
 
   await t.test('TV2 resources, disabled parents, slot history, rollback and guards', async () => {

@@ -150,7 +150,7 @@ test('create: khóa space → seat → user → booking (ID tăng) trong một t
   assert.equal(res.body.data.block.createdBy, 1);
 
   const order = log.filter(([op]) => ['BEGIN', 'lockSpaces', 'lockSeats', 'lockUsers', 'lockBookings', 'insertBlock', 'COMMIT'].includes(op));
-  assert.deepEqual(order, [['BEGIN'], ['lockSpaces', [1], 'tx'], ['lockSeats', [1], 'tx'], ['lockUsers', [7, 9], 'tx'], ['lockBookings', [20, 21], 'tx'], ['insertBlock', 'tx'], ['COMMIT']]);
+  assert.deepEqual(order, [['BEGIN'], ['lockSpaces', [1], 'tx'], ['lockSeats', [1], 'tx'], ['lockUsers', [1, 7, 9], 'tx'], ['lockBookings', [20, 21], 'tx'], ['insertBlock', 'tx'], ['COMMIT']]);
   // Đọc lại context sau khi khóa.
   assert.deepEqual(log.filter(([op]) => op === 'findContext').map(([, db]) => db), ['tx', 'tx']);
   assert.deepEqual(transitions.map((t) => [t.command, t.actor.id, t.inTx]), [

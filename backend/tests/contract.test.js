@@ -25,6 +25,18 @@ test('registry = OpenAPI, enums match',()=>{
  assert.deepEqual(Object.values(ROLE),spec.components.schemas.Role.enum);
  assert.equal(new Set(Object.values(operations).filter(x=>x.module!=='system').map(x=>x.module)).size,8);
 });
+test('Postman covers each v1 method and path once', async () => {
+ const postman = JSON.parse(await readFile(new URL('../../contracts/postman-collection.json',import.meta.url),'utf8'));
+ const requests = postman.item.flatMap(group => group.item);
+ assert.equal(requests.length, Object.keys(operations).length);
+ assert.equal(new Set(requests.map(item => item.name)).size, requests.length);
+ for (const { name, request } of requests) {
+  const op = operations[name];
+  assert.ok(op, name);
+  assert.equal(request.method, op.method, name);
+  assert.equal(request.url.split('?')[0], '{{baseUrl}}' + op.path.replace('{id}', '{{id}}'), name);
+ }
+});
 test('operationId resolves path and query',()=>{
  assert.equal(resolveOperation('getAvailability',{id:1},{date:'2030-01-02',slotId:2}).path,'/spaces/1/availability?date=2030-01-02&slotId=2');
  assert.throws(()=>resolveOperation('getAvailability',{},{}),/Missing path parameter/);
