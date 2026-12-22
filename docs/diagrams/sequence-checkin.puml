@@ -1,0 +1,49 @@
+@startuml sequence-checkin
+title TV6 — Sequence: check-in bằng mã và job đồng bộ 60 giây
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+actor Admin
+participant "UI check-in-out\n(TV6)" as UI
+participant "Router + guard\n(TV1, TV6)" as API
+participant "Handler checkIn\n(TV6)" as H
+participant "BookingService\n(TV4)" as BS
+database PostgreSQL as DB
+participant "Job 60 giây\n(TV6)" as Job
+
+== Check-in ==
+Admin -> UI : nhập mã, bấm Check-in
+UI -> API : POST /api/v1/admin/check-in {code}
+API -> API : Origin, requireAuth, role ADMIN, validate body
+alt không hợp lệ
+  API --> UI : 400 / 401 / 403
+else hợp lệ
+  API -> H : req.validated.body.code, req.user
+  H -> BS : syncDueBookings()
+  BS -> DB : transaction từng đơn đến hạn
+  BS --> H : {expired, noShow, completed}
+  H -> BS : transitionBooking({code, CHECK_IN}, admin)
+  BS -> DB : BEGIN, khóa space → seat → user → booking
+  BS -> DB : đọc lại đơn theo mã
+  alt không có đơn
+    BS --> H : 404 NOT_FOUND
+  else sai trạng thái hoặc ngoài [start, start+15 phút)
+    BS -> DB : ROLLBACK
+    BS --> H : 409 INVALID_STATE
+  else hợp lệ
+    BS -> DB : status = IN_USE, checkedInAt = now
+    BS -> DB : COMMIT
+    BS --> H : Booking
+  end
+  H --> API : Booking hoặc lỗi
+  API --> UI : 200 {data} hoặc {code, message}
+  UI --> Admin : thẻ kết quả hoặc thông báo lỗi
+end
+
+== Job đồng bộ ==
+loop mỗi 60 giây
+  Job -> Job : bỏ qua nếu lượt trước còn chạy
+  Job -> BS : syncDueBookings()
+  BS -> DB : EXPIRE (PENDING, now >= start)\nNO_SHOW (CONFIRMED, now >= start+15)\nCOMPLETE (IN_USE, now >= end)
+  BS --> Job : {expired, noShow, completed}
+end
+@enduml
