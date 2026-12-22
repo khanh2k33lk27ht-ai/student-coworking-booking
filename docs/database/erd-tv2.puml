@@ -1,0 +1,75 @@
+@startuml
+hide circle
+skinparam linetype ortho
+entity users { *id : integer <<PK>> }
+entity spaces { *id : integer <<PK>>
+  --
+  name : text <<UQ>>
+  location : text
+  opens_at : time
+  closes_at : time
+  is_active : boolean
+}
+entity desks { *id : integer <<PK>>
+  --
+  space_id : integer <<FK>>
+  code : text
+  is_active : boolean
+}
+entity seats { *id : integer <<PK>>
+  --
+  desk_id : integer <<FK>>
+  code : text
+  is_active : boolean
+}
+entity amenities { *id : integer <<PK>>
+  --
+  name : text <<UQ>>
+  is_active : boolean
+}
+entity space_amenities { *space_id : integer <<PK,FK>>
+  *amenity_id : integer <<PK,FK>>
+}
+entity time_slots { *id : integer <<PK>>
+  --
+  space_id : integer <<FK>>
+  start_local : time
+  end_local : time
+  is_active : boolean
+}
+entity bookings { *id : integer <<PK>>
+  --
+  user_id : integer <<FK>>
+  seat_id : integer <<FK>>
+  slot_id : integer <<FK>>
+  start_at : timestamptz
+  end_at : timestamptz
+  status : text
+}
+entity maintenance_blocks { *id : integer <<PK>>
+  --
+  seat_id : integer <<FK>>
+  created_by : integer <<FK>>
+  start_at : timestamptz
+  end_at : timestamptz
+  active : boolean
+}
+entity violation_reports { *id : integer <<PK>>
+  --
+  booking_id : integer <<FK>>
+  reporter_id : integer <<FK>>
+  resolved_by : integer <<FK>>
+}
+spaces ||--o{ desks
+desks ||--o{ seats
+spaces ||--o{ time_slots
+spaces ||--o{ space_amenities
+amenities ||--o{ space_amenities
+users ||--o{ bookings
+seats ||--o{ bookings
+time_slots ||--o{ bookings
+seats ||--o{ maintenance_blocks
+users ||--o{ maintenance_blocks
+bookings ||--o{ violation_reports
+users ||--o{ violation_reports
+@enduml
