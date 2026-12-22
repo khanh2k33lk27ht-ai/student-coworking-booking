@@ -50,7 +50,7 @@ export async function createBooking({ seatId, slotId, date }, actor, options = {
 export async function getAvailability({ spaceId, slotId, date }, actor, options = {}) {
   requireActor(actor, ROLE.STUDENT);
   checkDate(date, clock(options));
-  if (!options.tx) await syncDueBookings(options);
+  if (!options.tx && !options.alreadySynced) await syncDueBookings(options);
   return inTransaction(options.tx, async tx => {
     await lockSpaces(tx, [spaceId]);
     await verifyUser(tx, actor);

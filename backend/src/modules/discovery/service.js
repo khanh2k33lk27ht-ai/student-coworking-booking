@@ -11,6 +11,7 @@ import { isFullHour, isWithinBookingWindow } from './time.js';
 async function syncBefore(bookingService) {
   try {
     await bookingService.syncDueBookings();
+    return true;
   } catch (error) {
     if (error instanceof AppError && error.code === 'NOT_IMPLEMENTED') throw error;
     console.error('syncDueBookings (discovery) failed:', error?.code || error?.name);
@@ -112,14 +113,14 @@ export function createDiscoveryService({
         return { items: [], meta: { page, limit, total: 0 } };
       }
 
-      await syncBefore(bookingService);
+      const alreadySynced = await syncBefore(bookingService);
 
       const availableSpaces = [];
       for (const candidate of candidates) {
         if (!candidate.slotId) continue;
         const availability = await bookingService.getAvailability(
           { spaceId: candidate.space.id, date, slotId: candidate.slotId },
-          actor
+          actor, { alreadySynced }
         );
         if (Array.isArray(availability?.seats) && availability.seats.some((seat) => seat.available === true)) {
           availableSpaces.push(candidate.space);
@@ -149,8 +150,8 @@ export function createDiscoveryService({
   }
 
   async function getAvailability({ spaceId, date, slotId }, actor) {
-    await syncBefore(bookingService);
-    const availability = await bookingService.getAvailability({ spaceId, date, slotId }, actor);
+    const alreadySynced = await syncBefore(bookingService);
+    const availability = await bookingService.getAvailability({ spaceId, date, slotId }, actor, { alreadySynced });
     return sanitizeAvailability(availability);
   }
 

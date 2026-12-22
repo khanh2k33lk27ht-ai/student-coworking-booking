@@ -2,13 +2,12 @@ import { makeRouter } from '../../http/router.js';
 import { ok, list } from '../../http/respond.js';
 import { bookingManagementService } from './service.js';
 
-const getActor = (req) => req.user || req.actor;
 
 const handlers = {
   async listMyBookings(req, res) {
     const { items, meta } = await bookingManagementService.listMyBookings(
       req.validated.query,
-      getActor(req)
+      req.user
     );
     return list(res, items, meta);
   },
@@ -16,7 +15,7 @@ const handlers = {
   async getMyBooking(req, res) {
     const booking = await bookingManagementService.getMyBooking(
       req.validated.path.id,
-      getActor(req)
+      req.user
     );
     return ok(res, booking);
   },
@@ -25,7 +24,7 @@ const handlers = {
     const booking = await bookingManagementService.cancelMyBooking(
       req.validated.path.id,
       req.validated.body?.reason,
-      getActor(req)
+      req.user
     );
     return ok(res, booking);
   },
@@ -40,7 +39,7 @@ const handlers = {
   async approveBooking(req, res) {
     const booking = await bookingManagementService.approveBooking(
       req.validated.path.id,
-      getActor(req)
+      req.user
     );
     return ok(res, booking);
   },
@@ -49,7 +48,7 @@ const handlers = {
     const booking = await bookingManagementService.rejectBooking(
       req.validated.path.id,
       req.validated.body.reason,
-      getActor(req)
+      req.user
     );
     return ok(res, booking);
   },
