@@ -1,0 +1,43 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 15
+skinparam shadowing false
+skinparam ArrowColor #315985
+skinparam ArrowFontColor #213F61
+skinparam node {
+  BackgroundColor #EDF4FF
+  BorderColor #396397
+}
+skinparam artifact {
+  BackgroundColor white
+  BorderColor #396397
+}
+skinparam database {
+  BackgroundColor #E5F6F2
+  BorderColor #167465
+}
+title StudySpace  •  Triển khai cục bộ khi phát triển
+node "Trình duyệt trên máy người dùng" as web {
+  artifact "React SPA  •  /admin/dashboard" as spa
+}
+node "Vite  •  localhost:5173" as vite {
+  artifact "Frontend React  •  Proxy /api" as proxy
+}
+node "Node.js + Express  •  localhost:3000" as api {
+  artifact "REST /api/v1\nGET /admin/stats\nGET /admin/spaces" as stats
+  artifact "BookingService\nsyncDueBookings()" as sync #FFF1D4
+  artifact "Job TV6\nMỗi 60 giây" as job #FFF1D4
+  stats --> sync : Trước khi đọc KPI
+  job ..> sync : Dự kiến
+}
+database "PostgreSQL  •  DATABASE_URL" as db
+web <--> vite : HTTP · HTML, JS, CSS\nREST JSON cùng origin
+vite <--> api : HTTP · JSON\nCookie phiên khi có xác thực
+api <--> db : pg / TCP · SELECT thống kê\nGiao dịch đồng bộ dự kiến
+legend bottom
+  Màu vàng chỉ phần đồng bộ chưa triển khai của TV4 và TV6.
+  TV1 đang chặn truy cập bằng 501. Danh sách không gian TV2 cũng trả 501.
+endlegend
+@enduml
