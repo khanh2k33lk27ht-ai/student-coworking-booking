@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { request } from '../../services/api.js';
 import { CONFIG } from '../../../../contracts/domain.js';
 import './booking.css';
@@ -45,7 +45,7 @@ function Confirmation({ selection }) {
   const { seatId, slotId, date, spaceId } = selection;
   const initialDetail = selection.detail;
   const [detail, setDetail] = useState(initialDetail);
-  const [booking, setBooking] = useState(null);
+  const navigate = useNavigate();
   const [loading, setLoading] = useState(Boolean(spaceId && !selection.detail));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
@@ -79,13 +79,13 @@ function Confirmation({ selection }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (busy.current || loading || blocked || booking) return;
+    if (busy.current || loading || blocked) return;
     busy.current = true;
     setSending(true);
     setError(null);
     try {
       const { data } = await request('createBooking', { body: { seatId, slotId, date } });
-      setBooking(data);
+      navigate('/student/bookings', { replace: true, state: { createdCode: data.code } });
     } catch (err) {
       setError(err);
     } finally {
@@ -96,19 +96,15 @@ function Confirmation({ selection }) {
 
   if (loading) return <p role="status">Đang kiểm tra chỗ học…</p>;
   return <form onSubmit={submit} aria-busy={sending}>
-    <h1>{booking ? 'Đã gửi yêu cầu đặt chỗ' : 'Xác nhận đặt chỗ'}</h1>
-    {booking ? <div className="booking-ticket" role="status">
-      <span>Mã đặt chỗ</span><strong>{booking.code}</strong>
-      <span>Chờ duyệt · {booking.status}</span>
-    </div> : <p>Kiểm tra chỗ ngồi và thời gian trước khi gửi yêu cầu.</p>}
-    <Summary selection={selection} detail={booking || detail} />
-    {booking && <p>Sau khi đơn được duyệt, hãy xuất trình mã trong {CONFIG.CHECK_IN_GRACE_MINUTES} phút đầu của khung giờ để nhận chỗ.</p>}
+    <h1>Xác nhận đặt chỗ</h1>
+    <p>Kiểm tra chỗ ngồi và thời gian trước khi gửi yêu cầu.</p>
+    <Summary selection={selection} detail={detail} />
     {error && <p role="alert" className="booking-error">{message}</p>}
     <div className="booking-actions">
-      {!booking && !blocked && <button disabled={sending}>{sending ? 'Đang gửi…' : 'Xác nhận đặt chỗ'}</button>}
+      {!blocked && <button disabled={sending}>{sending ? 'Đang gửi…' : 'Xác nhận đặt chỗ'}</button>}
       {error?.status === 401 && <Link className="booking-primary" to="/auth">Đăng nhập</Link>}
-      {(booking || error) && <Link className={booking ? 'booking-primary' : ''} to="/student/bookings">Xem đơn của tôi</Link>}
-      {!sending && !booking && <Link to={back} state={error?.status === 409 ? { conflictMessage: message } : null}>
+      {error && <Link to="/student/bookings">Xem đơn của tôi</Link>}
+      {!sending && <Link to={back} state={error?.status === 409 ? { conflictMessage: message } : null}>
         {blocked ? 'Chọn lại chỗ' : 'Đổi chỗ'}
       </Link>}
     </div>

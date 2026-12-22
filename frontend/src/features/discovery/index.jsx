@@ -225,7 +225,6 @@ export default function DiscoveryPage() {
   return (
     <main className="ss-page disc">
       <PageHeader
-        owner="TV3"
         title="Tìm chỗ học"
         description="Tìm không gian đang hoạt động, lọc theo ngày/khung giờ/tiện ích và chọn ghế trống để chuyển sang bước đặt chỗ."
       />

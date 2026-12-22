@@ -10,10 +10,12 @@ const GROUPS = ['Chung', 'Sinh viên', 'Quản trị'];
 export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { status, user, error: authError, isAuthenticated, isDevPreview, logout } = useAuth();
+  const { status, user, isAuthenticated, logout } = useAuth();
   const [health, setHealth] = useState({ ok: null, label: 'Đang kiểm tra…' });
   const [navOpen, setNavOpen] = useState(false);
 
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState('');
   const currentPage = getPageMeta(location.pathname);
 
   useEffect(() => {
@@ -35,16 +37,24 @@ export default function AppLayout() {
   }, [location.pathname]);
 
   const visiblePages = useMemo(() => {
-    if (isDevPreview) return pages;
     if (isAuthenticated && user?.role) {
-      return pages.filter((p) => p.roles.includes('PUBLIC') || p.roles.includes(user.role));
+      return pages.filter((p) => p.roles.includes(user.role));
     }
     return pages.filter((p) => p.roles.includes('PUBLIC'));
-  }, [isAuthenticated, isDevPreview, user]);
+  }, [isAuthenticated, user]);
 
   async function handleLogout() {
-    await logout();
-    navigate('/auth', { replace: true });
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError('');
+    try {
+      await logout();
+      navigate('/auth', { replace: true });
+    } catch (error) {
+      if (error.status !== 401) setLogoutError('Chưa đăng xuất được. Hãy kiểm tra kết nối và thử lại.');
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   const roleBadge = isAuthenticated
@@ -85,7 +95,7 @@ export default function AppLayout() {
                 <span className="ss-user-name">{user.fullName}</span>
                 <span className={`ss-role-pill ${roleBadge.cls}`}>{roleBadge.short}</span>
               </Link>
-              <button type="button" className="ss-topbar-btn" onClick={handleLogout}>
+              <button type="button" className="ss-topbar-btn" onClick={handleLogout} disabled={loggingOut}>
                 Đăng xuất
               </button>
             </div>
@@ -119,14 +129,7 @@ export default function AppLayout() {
         </aside>
 
         <div className="ss-content">
-          {isDevPreview && (
-            <div className="ss-banner-wrap">
-              <Alert tone="warning" title="Chế độ xem trước phát triển (DEV)">
-                Backend <code>GET /api/v1/me</code> đang trả <code>501 {authError?.code || 'NOT_IMPLEMENTED'}</code> (TV1 chưa hoàn tất).
-                Menu hiển thị đủ 13 route để nhóm kiểm tra giao diện; bản build production sẽ khóa chặt phân quyền.
-              </Alert>
-            </div>
-          )}
+          {logoutError && <Alert tone="error" title={logoutError} />}
           <Outlet />
         </div>
       </div>

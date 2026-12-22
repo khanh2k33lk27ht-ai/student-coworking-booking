@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { request } from '../../services/api.js';
 import { BLOCKING_REASON_LABEL, BOOKING_STATUS_LABEL, describeError, formatDateTime, todayLocal } from './format.js';
 
@@ -16,6 +16,7 @@ export default function AdminMaintenance() {
 
   const [activeOnly, setActiveOnly] = useState(true);
   const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
   const [blocks, setBlocks] = useState({ items: [], total: 0 });
   const [listError, setListError] = useState('');
   const [releasingId, setReleasingId] = useState(null);
@@ -25,17 +26,29 @@ export default function AdminMaintenance() {
   const target = Number.isInteger(seatId) && seatId > 0 && Number.isInteger(slotId) && slotId > 0 && /^\d{4}-\d{2}-\d{2}$/.test(form.date);
   const change = (key) => (e) => { setForm((f) => ({ ...f, [key]: e.target.value })); setImpact(null); setResult(null); };
 
-  const loadBlocks = useCallback(async () => {
-    setListError('');
-    try {
-      const query = { page, limit: LIMIT, ...(activeOnly ? { active: true } : {}) };
-      const { data, meta } = await request('listMaintenance', { query });
-      setBlocks({ items: data, total: meta.total });
-    } catch (e) {
-      setListError(describeError(e)); setBlocks({ items: [], total: 0 });
+  const [revision, setRevision] = useState(0);
+  const loadBlocks = () => setRevision(n => n + 1);
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function fetchList() {
+      setLoading(true); setListError('');
+      try {
+        const query = { page, limit: LIMIT, ...(activeOnly ? { active: true } : {}) };
+        const { data, meta } = await request('listMaintenance', { query, signal });
+        if (signal.aborted) return;
+        if (page > 1 && !data.length) { setPage(Math.max(1, Math.ceil(meta.total / LIMIT))); return; }
+        setBlocks({ items: data, total: meta.total });
+      } catch (e) {
+        if (signal.aborted) return;
+        setListError(describeError(e)); setBlocks({ items: [], total: 0 });
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
     }
-  }, [page, activeOnly]);
-  useEffect(() => { void loadBlocks(); }, [loadBlocks]);
+    void fetchList();
+    return () => controller.abort();
+  }, [page, activeOnly, revision]);
 
   async function preview() {
     if (!target || busy) return;
@@ -57,7 +70,7 @@ export default function AdminMaintenance() {
       const body = { seatId, slotId, date: form.date, reason: form.reason.trim(), confirm: true, expectedAffectedBookingIds: impact.affectedBookingIds };
       const { data } = await request('createMaintenance', { body });
       setResult(data); setImpact(null); setForm((f) => ({ ...f, reason: '' }));
-      await loadBlocks();
+      loadBlocks();
     } catch (e) {
       setError(describeError(e, 'Không tìm thấy ghế.'));
       if (e.code === 'IMPACT_CHANGED') {
@@ -70,24 +83,24 @@ export default function AdminMaintenance() {
   }
 
   async function release(id) {
-    if (!window.confirm('Gỡ bảo trì #' + id + '? Các đơn đã bị hủy sẽ KHÔNG được khôi phục.')) return;
+    if (releasingId || !window.confirm('Gỡ bảo trì #' + id + '? Các đơn đã bị hủy sẽ KHÔNG được khôi phục.')) return;
     setReleasingId(id); setListError('');
-    try { await request('releaseMaintenance', { path: { id } }); }
+    try { await request('releaseMaintenance', { path: { id } }); loadBlocks(); }
     catch (e) { setListError(describeError(e, 'Không tìm thấy bảo trì.')); }
-    finally { setReleasingId(null); await loadBlocks(); }
+    finally { setReleasingId(null); }
   }
 
   const pages = Math.max(1, Math.ceil(blocks.total / LIMIT));
   return (
     <main className="module-page ops">
       <div>
-        <p className="owner">Phụ trách: TV7</p>
         <h1>Bảo trì</h1>
         <p>Chặn một ghế trong một khung giờ. Các đơn chờ duyệt / đã duyệt trùng giờ sẽ bị hủy kèm lý do.</p>
       </div>
 
       <section className="card">
         <h2>Tạo bảo trì</h2>
+        <p className="hint">Tra ID ghế và khung giờ trong mục Tài nguyên. Chọn hai ID thuộc cùng một không gian.</p>
         <div className="grid">
           <label>ID ghế<input type="number" min="1" inputMode="numeric" value={form.seatId} onChange={change('seatId')} disabled={busy} /></label>
           <label>ID khung giờ<input type="number" min="1" inputMode="numeric" value={form.slotId} onChange={change('slotId')} disabled={busy} /></label>
@@ -135,13 +148,14 @@ export default function AdminMaintenance() {
           <table>
             <thead><tr><th>#</th><th>Ghế</th><th>Bắt đầu</th><th>Kết thúc</th><th>Lý do</th><th>Trạng thái</th><th></th></tr></thead>
             <tbody>
-              {blocks.items.length === 0 && <tr><td colSpan={7} className="muted">Không có bảo trì nào.</td></tr>}
-              {blocks.items.map((m) => (
+              {loading && <tr><td colSpan={7}>Đang tải…</td></tr>}
+              {!loading && blocks.items.length === 0 && <tr><td colSpan={7} className="muted">Không có bảo trì nào.</td></tr>}
+              {!loading && blocks.items.map((m) => (
                 <tr key={m.id}>
                   <td>{m.id}</td><td>#{m.seatId}</td><td>{formatDateTime(m.startAt)}</td><td>{formatDateTime(m.endAt)}</td>
                   <td className="wrap">{m.reason}</td>
                   <td>{m.active ? <span className="badge open">Hiệu lực</span> : <span className="badge resolved">Đã gỡ {formatDateTime(m.releasedAt)}</span>}</td>
-                  <td>{m.active && <button type="button" className="secondary" onClick={() => void release(m.id)} disabled={releasingId === m.id}>{releasingId === m.id ? 'Đang gỡ…' : 'Gỡ'}</button>}</td>
+                  <td>{m.active && <button type="button" className="secondary" onClick={() => void release(m.id)} disabled={!!releasingId}>{releasingId === m.id ? 'Đang gỡ…' : 'Gỡ'}</button>}</td>
                 </tr>
               ))}
             </tbody>

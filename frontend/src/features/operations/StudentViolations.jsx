@@ -3,7 +3,6 @@ import { request } from '../../services/api.js';
 import { BOOKING_STATUS_LABEL, VIOLATION_STATUS_LABEL, describeError, formatDateTime } from './format.js';
 
 /** TV7 — Sinh viên báo vi phạm gắn với đơn của chính mình (createViolation).
- * Danh sách đơn lấy từ listMyBookings (TV5); nếu API đó chưa sẵn sàng thì cho nhập ID đơn. Backend vẫn kiểm chủ đơn.
  */
 export default function StudentViolations() {
   const [bookings, setBookings] = useState(null); // null = chưa tải / không tải được
@@ -14,11 +13,19 @@ export default function StudentViolations() {
   const [created, setCreated] = useState(null);
 
   useEffect(() => {
-    let active = true;
-    request('listMyBookings', { query: { page: 1, limit: 100 } })
-      .then(({ data }) => { if (active) setBookings(data); })
-      .catch(() => { if (active) setBookings(null); });
-    return () => { active = false; };
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function load() {
+      const items = [];
+      for (let page = 1; ; page++) {
+        const { data, meta } = await request('listMyBookings', { query: { page, limit: 100 }, signal });
+        items.push(...data);
+        if (!data.length || items.length >= meta.total) break;
+      }
+      if (!signal.aborted) setBookings(items);
+    }
+    load().catch(e => { if (!signal.aborted) setError(describeError(e)); });
+    return () => controller.abort();
   }, []);
 
   const id = Number(bookingId);
@@ -42,7 +49,6 @@ export default function StudentViolations() {
   return (
     <main className="module-page ops">
       <div>
-        <p className="owner">Phụ trách: TV7</p>
         <h1>Báo vi phạm</h1>
         <p>Báo sự cố hoặc vi phạm liên quan đến một đơn đặt chỗ của bạn. Quản trị viên sẽ xem và xử lý.</p>
       </div>
@@ -58,8 +64,9 @@ export default function StudentViolations() {
             ))}
           </select>
         ) : (
-          <input id="v-booking" type="number" min="1" inputMode="numeric" value={bookingId}
-            onChange={(e) => setBookingId(e.target.value)} placeholder="ID đơn đặt chỗ" disabled={busy} />
+          <select id="v-booking" disabled>
+            <option>{bookings ? 'Bạn chưa có đơn đặt chỗ.' : error ? 'Không tải được danh sách.' : 'Đang tải đơn…'}</option>
+          </select>
         )}
         <label htmlFor="v-desc">Mô tả</label>
         <textarea id="v-desc" rows={4} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)}
