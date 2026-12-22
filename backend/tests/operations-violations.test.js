@@ -186,10 +186,10 @@ test('router: write thiếu Origin → 403; có Origin hoặc GET nhưng chưa c
       const noOrigin = await fetch(base + '/api/v1' + path, { method, headers: json, body: JSON.stringify(body) });
       assert.equal(noOrigin.status, 403, path);
       const withOrigin = await fetch(base + '/api/v1' + path, { method, headers: { ...json, Origin: ORIGIN }, body: JSON.stringify(body) });
-      assert.ok([401, 501].includes(withOrigin.status), path + ' ' + withOrigin.status);
+      assert.equal(withOrigin.status, 401, path + ' ' + withOrigin.status);
     }
     const read = await fetch(base + '/api/v1/admin/violations');
-    assert.ok([401, 501].includes(read.status), 'GET ' + read.status);
+    assert.equal(read.status, 401, 'GET ' + read.status);
   });
   assert.equal(repo.calls.length, 0);
 });

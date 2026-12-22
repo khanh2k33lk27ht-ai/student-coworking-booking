@@ -282,13 +282,11 @@ test('router: 4 API bảo trì đã gắn handler; write thiếu Origin 403; ch�
       const init = { method, headers: json, ...(b ? { body: JSON.stringify(b) } : {}) };
       assert.equal((await fetch(base + '/api/v1' + path, init)).status, 403, path);
       const withOrigin = await fetch(base + '/api/v1' + path, { ...init, headers: { ...json, Origin: ORIGIN } });
-      assert.ok([401, 501].includes(withOrigin.status), path + ' ' + withOrigin.status);
-      if (withOrigin.status === 501) assert.equal((await withOrigin.json()).code, 'AUTH_NOT_IMPLEMENTED', path);
+      assert.equal(withOrigin.status, 401, path + ' ' + withOrigin.status);
     }
     for (const path of ['/admin/maintenance', '/admin/maintenance/impact?seatId=1&slotId=1&date=2030-01-02']) {
       const r = await fetch(base + '/api/v1' + path);
-      assert.ok([401, 501].includes(r.status), path);
-      if (r.status === 501) assert.equal((await r.json()).code, 'AUTH_NOT_IMPLEMENTED', path);
+      assert.equal(r.status, 401, path);
     }
   });
   assert.equal(log.length, 0);

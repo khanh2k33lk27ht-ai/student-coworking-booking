@@ -26,8 +26,11 @@ async function stats(query, overrides) {
 }
 
 function checkRole(user) {
-  const res = { status(code) { this.code = code; return this; }, json(body) { return [this.code, body.code]; } };
-  return requireRoles(operations.getStats.roles)({ user }, res, () => 'allowed');
+  let result;
+  requireRoles(operations.getStats.roles)({ user }, {}, error => {
+    result = error ? [error.status, error.code] : 'allowed';
+  });
+  return result;
 }
 
 test('TC01 ADMIN guard allows access and service returns Stats (isolated)', async () => {
@@ -42,13 +45,14 @@ test('TC02 missing or disabled user denied by role guard', () => {
 test('TC03 STUDENT denied by role guard', () => {
   assert.deepEqual(checkRole({ id: 2, role: ROLE.STUDENT, isActive: true }), [403, 'FORBIDDEN']);
 });
-test('real HTTP route fails closed without a session (starter or integrated)', async () => {
+test('real HTTP route fails closed without a session', async () => {
   const server = createApp().listen(0, '127.0.0.1');
   try {
     await new Promise(resolve => server.once('listening', resolve));
     const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/v1/admin/stats');
     const body = await response.json();
-    assert.ok(response.status === 401 || (response.status === 501 && body.code === 'AUTH_NOT_IMPLEMENTED'));
+    assert.equal(response.status, 401);
+    assert.equal(body.code, 'UNAUTHENTICATED');
     assert.equal(validateResponseExample('getStats', response.status, body), true);
   } finally {
     server.close();
@@ -140,17 +144,15 @@ test('TC14–20 PostgreSQL migration, inactive space, time bounds and no duplica
     await db.query("SET LOCAL TIME ZONE 'America/New_York'");
     await db.query('CREATE SCHEMA tv8_fixture');
     await db.query('SET LOCAL search_path = tv8_fixture');
-    for (const path of ['migrations/001_initial.sql', 'seeds/001_resources.sql']) {
-      await db.query(await readFile(new URL('../../database/' + path, import.meta.url), 'utf8'));
-    }
+    await db.query(await readFile(new URL('../../database/migrations/001_initial.sql', import.meta.url), 'utf8'));
     await db.query(`
       INSERT INTO users(email,password_hash,full_name) VALUES ('test@example.invalid','!','TV8');
       INSERT INTO spaces(name,location,opens_at,closes_at,is_active)
-        VALUES ('B','HUST','00:00','23:00',false);
-      INSERT INTO desks(space_id,code) VALUES (2,'B');
-      INSERT INTO seats(id,desk_id,code) VALUES (20,2,'B1');
+        VALUES ('A','HUST','08:00','18:00',true), ('B','HUST','00:00','23:00',false);
+      INSERT INTO desks(space_id,code) VALUES (1,'A'),(2,'B');
+      INSERT INTO seats(id,desk_id,code) VALUES (1,1,'A1'),(20,2,'B1');
       INSERT INTO time_slots(id,space_id,start_local,end_local) VALUES
-        (20,2,'00:00','01:00'), (21,2,'23:00','24:00');
+        (1,1,'08:00','09:00'), (20,2,'00:00','01:00'), (21,2,'23:00','24:00');
       INSERT INTO bookings(code,user_id,seat_id,slot_id,start_at,end_at,status)
         SELECT code,1,seat,slot,t,t + interval '1 hour',status FROM (VALUES
           ('before',20,21,timestamptz '2028-02-27 16:00Z','REJECTED'),

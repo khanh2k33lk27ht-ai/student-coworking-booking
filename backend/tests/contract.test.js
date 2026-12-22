@@ -47,7 +47,7 @@ test('all business route factories mount correct IDs (isolated stubs; remains va
 });
 test('registered protected write denied without origin or session',()=>withApp(express().use('/api/v1',makeRouter('booking',{createBooking:(_req,res)=>res.status(201).json({data:{}})})),async base=>{
  const r=await fetch(base+'/api/v1/bookings',{method:'POST'});assert.equal(r.status,403);
- const goodOrigin=await fetch(base+'/api/v1/bookings',{method:'POST',headers:{Origin:process.env.APP_ORIGIN||'http://localhost:5173'}});assert.ok([401,501].includes(goodOrigin.status));
+ const goodOrigin=await fetch(base+'/api/v1/bookings',{method:'POST',headers:{Origin:process.env.APP_ORIGIN||'http://localhost:5173'}});assert.equal(goodOrigin.status, 401);
 }));
 test('all body and response examples valid against OpenAPI schema',()=>{
  for(const methods of Object.values(spec.paths)) for(const op of Object.values(methods)){

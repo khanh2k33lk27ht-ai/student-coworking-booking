@@ -15,14 +15,14 @@ export function createSyncJob({
   logger = console,
 } = {}) {
   let timer = null;
-  let running = false;
+  let running = null;
 
   /** @param {{now?:Date}} [options] @returns {Promise<{skipped:true}|{expired:number,noShow:number,completed:number}|{failed:true,stopped?:true}>} */
   async function runOnce(options = {}) {
     if (running) return { skipped: true };
-    running = true;
+    running = Promise.resolve().then(() => sync(options));
     try {
-      return await sync(options);
+      return await running;
     } catch (error) {
       if (error?.code === 'NOT_IMPLEMENTED') {
         stop();
@@ -32,7 +32,7 @@ export function createSyncJob({
       logger.error('sync job failed:', error?.code || error?.name);
       return { failed: true };
     } finally {
-      running = false;
+      running = null;
     }
   }
 
@@ -44,7 +44,7 @@ export function createSyncJob({
   function stop() {
     if (timer) { clearInterval(timer); timer = null; }
   }
-  return { runOnce, start, stop, isRunning: () => running, isStarted: () => timer !== null };
+  return { runOnce, start, stop, idle: () => running?.catch(() => {}), isRunning: () => running !== null, isStarted: () => timer !== null };
 }
 
 /** Dùng trong server.js: `const job = startSyncJob(); ... job.stop()` khi tắt server. */

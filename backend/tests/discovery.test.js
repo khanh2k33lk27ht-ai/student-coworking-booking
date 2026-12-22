@@ -333,11 +333,11 @@ test('discovery handlers enforce OpenAPI validation, student-only access, and re
     }),
   });
 
-  // Real makeRouter must fail closed when TV1 requireAuth is unimplemented (501 AUTH_NOT_IMPLEMENTED).
+  // The integrated router requires an actual session.
   await withApp(express().use('/api/v1', makeRouter('discovery', handlers)).use(errorHandler), async (base) => {
     const r = await fetch(base + '/api/v1/spaces');
-    assert.equal(r.status, 501);
-    assert.equal((await r.json()).code, 'AUTH_NOT_IMPLEMENTED');
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).code, 'UNAUTHENTICATED');
   });
 
   // Direct handler execution tests with OpenAPI validator output shape.
@@ -370,7 +370,10 @@ test('discovery handlers enforce OpenAPI validation, student-only access, and re
   const roleGuard = requireRoles(['STUDENT']);
   let nextCalled = false;
   const adminRes = makeRes();
-  roleGuard({ user: { id: 1, role: 'ADMIN', isActive: true } }, adminRes, () => { nextCalled = true; });
+  roleGuard({ user: { id: 1, role: 'ADMIN', isActive: true } }, adminRes, error => {
+    if (error) return errorHandler(error, {}, adminRes, assert.fail);
+    nextCalled = true;
+  });
   assert.equal(nextCalled, false);
   assert.equal(adminRes.out.statusCode, 403);
   assert.equal(adminRes.out.body.code, 'FORBIDDEN');
