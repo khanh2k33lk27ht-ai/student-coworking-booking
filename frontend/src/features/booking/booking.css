@@ -1,4 +1,4 @@
-.booking-page { max-width: 720px; margin-inline: auto; }
+.booking-page { width: 100%; max-width: 720px; margin-inline: auto; }
 .booking-panel {
   padding: clamp(18px, 4vw, 36px);
   background: #fff;
