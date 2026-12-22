@@ -43,7 +43,9 @@ export function validateOperation(id,raw={}){
  const findings=[];
  if(!v.path.validate(path))findings.push(...issues(v.path.validate,'path'));
  if(!v.query.validate(query))findings.push(...issues(v.query.validate,'query'));
- const body=raw.body;
+ // Normalize the email before the OpenAPI format check. Passwords are never trimmed.
+ const body=(id==='register'||id==='login') && typeof raw.body?.email==='string'
+   ? {...raw.body,email:raw.body.email.trim().toLowerCase()} : raw.body;
  if(v.body){if(!v.body(body))findings.push(...issues(v.body,'body'));}
  else if(body!==undefined && body!==null && (typeof body!=='object' || Array.isArray(body) || Object.keys(body).length)) findings.push({field:'body',message:'Operation không nhận body'});
  if(findings.length)throw new AppError(400,'INVALID_INPUT','Dữ liệu không hợp lệ',{issues:findings});
