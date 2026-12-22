@@ -1,3 +1,4 @@
+import { describeError, normalizeCode } from '../../frontend/src/features/check-in-out/format.js';
 import { startServer } from '../src/start-server.js';
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -189,4 +190,10 @@ test('HTTP lifecycle starts the minute job and drains an active pass on shutdown
   await stop();
   t.mock.timers.tick(60000);
   assert.equal(calls, 1);
+});
+
+test('UI distinguishes an early arrival from an invalid booking code', () => {
+  assert.equal(normalizeCode('  bk-ab12cd34ef  '), 'BK-AB12CD34EF');
+  assert.match(describeError({ status: 400, code: 'INVALID_TIME' }, 'checkIn'), /Chưa đến giờ/);
+  assert.match(describeError({ status: 400, code: 'INVALID_INPUT' }, 'checkIn'), /Mã không hợp lệ/);
 });
