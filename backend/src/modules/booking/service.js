@@ -120,3 +120,28 @@ export function syncDueBookings({ now } = {}) {
   lastSync = pass.catch(() => {});
   return pass;
 }
+export async function relocateBooking({ bookingId, newSeatId, expectedVersion }, actor, options = {}) {
+  requireActor(actor, ROLE.ADMIN);
+  if (!options.tx) throw new AppError(400, 'INVALID_INPUT', 'Cần giao dịch điều phối bảo trì.');
+  if (!Number.isInteger(bookingId) || bookingId < 1 || !Number.isInteger(newSeatId) || newSeatId < 1) {
+    throw new AppError(400, 'INVALID_INPUT', 'ID đơn hoặc ID ghế mới không hợp lệ.');
+  }
+  const tx = options.tx;
+  const row = await repo.findBooking(tx, { bookingId });
+  if (!row) throw missing();
+  const now = clock(options);
+  if (row.status !== 'PENDING' && row.status !== 'CONFIRMED') throw invalidState();
+  if (now >= row.start_at || dueAction(row, now) !== null) throw invalidState();
+  if (expectedVersion != null && row.version != null && row.version !== expectedVersion) {
+    throw new AppError(409, 'IMPACT_CHANGED', 'Đơn đặt chỗ đã thay đổi, hãy xem trước lại.');
+  }
+  if (row.seat_id === newSeatId) {
+    throw new AppError(400, 'INVALID_INPUT', 'Ghế mới trùng với ghế hiện tại.');
+  }
+  try {
+    return await repo.saveSeatRelocation(tx, row, { newSeatId, now });
+  } catch (error) {
+    if (error.code === '23505' && error.constraint === 'bookings_active_seat_slot') throw seatConflict();
+    throw error;
+  }
+}

@@ -864,6 +864,101 @@
               }
             }
           }
+        },
+        {
+          "name": "previewMaintenanceRelocation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/maintenance/relocation-preview",
+            "description": "NV07 previewMaintenanceRelocation",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scopeType\": \"SEAT\",\n  \"targetIds\": [1],\n  \"date\": \"{{date}}\",\n  \"slotIds\": [1],\n  \"reason\": \"Sửa ổ cắm\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "confirmMaintenanceRelocation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/maintenance/relocation-confirm",
+            "description": "NV07 confirmMaintenanceRelocation",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scopeType\": \"SEAT\",\n  \"targetIds\": [1],\n  \"date\": \"{{date}}\",\n  \"slotIds\": [1],\n  \"reason\": \"Sửa ổ cắm\",\n  \"previewToken\": \"tok-1\",\n  \"confirmCancellations\": true,\n  \"decisions\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "listMaintenanceRelocations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/maintenance/{{id}}/relocations",
+            "description": "NV07 listMaintenanceRelocations"
+          }
+        },
+        {
+          "name": "listNotifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/notifications",
+            "description": "NV07 listNotifications"
+          }
+        },
+        {
+          "name": "markNotificationRead",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/{{id}}/read",
+            "description": "NV07 markNotificationRead"
+          }
+        },
+        {
+          "name": "getReservationHistory",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/reservations/{{id}}/history",
+            "description": "NV07 getReservationHistory"
+          }
         }
       ]
     },

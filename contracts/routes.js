@@ -465,6 +465,75 @@ export const operations = {
     ],
     "bodyRequired": false,
     "successStatus": 200
+  },
+  "previewMaintenanceRelocation": {
+    "method": "POST",
+    "path": "/admin/maintenance/relocation-preview",
+    "module": "operations",
+    "owner": "TV7",
+    "roles": [
+      "ADMIN"
+    ],
+    "bodyRequired": true,
+    "successStatus": 200
+  },
+  "confirmMaintenanceRelocation": {
+    "method": "POST",
+    "path": "/admin/maintenance/relocation-confirm",
+    "module": "operations",
+    "owner": "TV7",
+    "roles": [
+      "ADMIN"
+    ],
+    "bodyRequired": true,
+    "successStatus": 201
+  },
+  "listMaintenanceRelocations": {
+    "method": "GET",
+    "path": "/admin/maintenance/{id}/relocations",
+    "module": "operations",
+    "owner": "TV7",
+    "roles": [
+      "ADMIN"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
+  },
+  "listNotifications": {
+    "method": "GET",
+    "path": "/notifications",
+    "module": "operations",
+    "owner": "TV7",
+    "roles": [
+      "STUDENT",
+      "ADMIN"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
+  },
+  "markNotificationRead": {
+    "method": "PATCH",
+    "path": "/notifications/{id}/read",
+    "module": "operations",
+    "owner": "TV7",
+    "roles": [
+      "STUDENT",
+      "ADMIN"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
+  },
+  "getReservationHistory": {
+    "method": "GET",
+    "path": "/reservations/{id}/history",
+    "module": "operations",
+    "owner": "TV7",
+    "roles": [
+      "STUDENT",
+      "ADMIN"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
   }
 };
 export function resolveOperation(id, pathParams={}, query={}) {
