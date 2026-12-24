@@ -2,17 +2,14 @@ import { makeRouter } from '../../http/router.js';
 import { created, list, ok } from '../../http/respond.js';
 import { createOperationsService } from './service.js';
 import { createViolationService } from './violations.service.js';
+import { createRelocationService } from './relocation.service.js';
 
-/** TV7 — handler theo operationId cho bảo trì và vi phạm.
- * Luôn đọc req.validated (đã kiểm theo OpenAPI); actor chỉ từ req.user; không đổi booking.status ở đây.
- */
-/**
- * @param {{operations?:ReturnType<typeof createOperationsService>, violations?:ReturnType<typeof createViolationService>}} [deps]
- *   service inject được để test; mặc định dùng service thật.
- */
-export function createHandlers({ operations = createOperationsService(), violations = createViolationService() } = {}) {
+export function createHandlers({
+  operations = createOperationsService(),
+  violations = createViolationService(),
+  relocations = createRelocationService(),
+} = {}) {
   return {
-    // ---- Bảo trì (ADMIN) ----
     listMaintenance: async (req, res) => {
       const { items, meta } = await operations.listMaintenance(req.validated.query);
       return list(res, items, meta);
@@ -21,7 +18,6 @@ export function createHandlers({ operations = createOperationsService(), violati
     createMaintenance: async (req, res) => created(res, await operations.createMaintenance(req.validated.body, req.user)),
     releaseMaintenance: async (req, res) => ok(res, await operations.releaseMaintenance(req.validated.path.id, req.user)),
 
-    // ---- Vi phạm ----
     createViolation: async (req, res) => created(res, await violations.create(req.validated.body, req.user)),
     listViolations: async (req, res) => {
       const { items, meta } = await violations.list(req.validated.query);
@@ -29,6 +25,21 @@ export function createHandlers({ operations = createOperationsService(), violati
     },
     resolveViolation: async (req, res) =>
       ok(res, await violations.resolve(req.validated.path.id, req.validated.body, req.user)),
+
+    previewMaintenanceRelocation: async (req, res) =>
+      ok(res, await relocations.previewRelocation(req.validated.body, req.user)),
+    confirmMaintenanceRelocation: async (req, res) =>
+      created(res, await relocations.confirmRelocation(req.validated.body, req.user)),
+    listMaintenanceRelocations: async (req, res) =>
+      ok(res, await relocations.listRelocations(req.validated.path.id)),
+    listNotifications: async (req, res) => {
+      const { items, meta } = await relocations.listNotifications(req.user, req.validated.query);
+      return list(res, items, meta);
+    },
+    markNotificationRead: async (req, res) =>
+      ok(res, await relocations.markNotificationRead(req.validated.path.id, req.user)),
+    getReservationHistory: async (req, res) =>
+      ok(res, await relocations.getReservationHistory(req.validated.path.id, req.user)),
   };
 }
 

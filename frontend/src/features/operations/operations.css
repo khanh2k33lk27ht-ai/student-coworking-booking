@@ -29,3 +29,7 @@
 .ops .badge.open { background: #fff4e0; color: #8a5a00; }
 .ops .badge.resolved { background: #e7f5ec; color: #1e6b3a; }
 .ops .pager { justify-content: flex-end; font-size: 13px; color: #52647b; }
+
+.ops, .ops .card, .ops form.card, .ops .table-wrap, .ops .impact { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.ops select, .ops input, .ops textarea { min-width: 0; max-width: 100%; }
+.ops .impact { overflow-x: auto; }

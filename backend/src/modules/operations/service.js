@@ -108,10 +108,12 @@ export function createOperationsService({
         }
 
         // 4. Khóa user → booking theo ID tăng, hủy từng đơn qua TV4 trong cùng tx, rồi tạo block.
-        await locks.lockUsers(tx, affected.map((b) => b.userId));
+        // The block's created_by FK also takes a user lock. Acquire it in the same order.
+        await locks.lockUsers(tx, [actor.id, ...affected.map((b) => b.userId)]);
         await locks.lockBookings(tx, actual);
+        checkContext(ctx, { date }, options.now ?? clock());
         for (const bookingId of actual) {
-          await transition({ bookingId, action: BOOKING_ACTION.CANCEL_BY_MAINTENANCE, reason }, actor, { tx });
+          await transition({ bookingId, action: BOOKING_ACTION.CANCEL_BY_MAINTENANCE, reason }, actor, { tx, now: options.now });
         }
         try {
           const block = await repo.insertBlock(tx, { seatId, startAt, endAt, reason, createdBy: actor.id });

@@ -73,11 +73,14 @@ test('BookingService PostgreSQL', { skip: !url && 'Set TV4_TEST_DATABASE_URL to 
     INSERT INTO users(email,full_name,password_hash,role) VALUES
       ('s1@example.invalid','S1','disabled','STUDENT'), ('s2@example.invalid','S2','disabled','STUDENT'),
       ('admin@example.invalid','Admin','disabled','ADMIN');
-    INSERT INTO spaces(name,location,opens_at,closes_at) VALUES ('B','B','08:00','18:00');
-    INSERT INTO desks(space_id,code) VALUES (2,'B02');
-    INSERT INTO seats(desk_id,code) VALUES (2,'G04');
-    INSERT INTO time_slots(space_id,start_local,end_local) VALUES (2,'08:00','09:00');
   `);
+  // Seed B starts an hour earlier than A. Match on local time across spaces.
+  const { rows: [second] } = await pool.query(`
+    SELECT s.id AS "seatId", t.id AS "slotId" FROM seats s
+    JOIN desks d ON d.id=s.desk_id JOIN time_slots t ON t.space_id=d.space_id
+    WHERE d.space_id<>$1 AND t.start_local=(SELECT start_local FROM time_slots WHERE id=$2)
+    ORDER BY s.id LIMIT 1`, [query.spaceId, input.slotId]);
+  assert.ok(second);
   const state = async b => (await pool.query('SELECT * FROM bookings WHERE id=$1', [b.id])).rows[0];
   t.beforeEach(async () => {
     await pool.query('DELETE FROM maintenance_blocks; DELETE FROM bookings');
@@ -106,7 +109,7 @@ test('BookingService PostgreSQL', { skip: !url && 'Set TV4_TEST_DATABASE_URL to 
 
   for (const [actor, body, code] of [
     [other, input, 'SEAT_UNAVAILABLE'],
-    [student, { ...input, seatId: 4, slotId: 11 }, 'STUDENT_SLOT_CONFLICT'],
+    [student, { ...input, ...second }, 'STUDENT_SLOT_CONFLICT'],
   ]) await t.test('concurrent HTTP POST ' + code, async () => {
     const results = await Promise.all([post(student, input), post(actor, body)]);
     assert.deepEqual(results.map(r => r.status).sort(), [201, 409]);
@@ -123,7 +126,7 @@ test('BookingService PostgreSQL', { skip: !url && 'Set TV4_TEST_DATABASE_URL to 
     validateResponseExample('getAvailability', 200, { data });
     assert.deepEqual(data.seats.map(s => s.reason), ['BOOKED', 'STUDENT_SLOT_CONFLICT', 'STUDENT_SLOT_CONFLICT']);
     assert.equal((await getAvailability(query, other)).seats[1].available, true);
-    await assert.rejects(createBooking({ ...input, slotId: 11 }, other), { code: 'INVALID_SLOT' });
+    await assert.rejects(createBooking({ ...input, slotId: second.slotId }, other), { code: 'INVALID_SLOT' });
     await pool.query('UPDATE seats SET is_active=false WHERE id=2');
     await assert.rejects(createBooking({ ...input, seatId: 2 }, other), { status: 404 });
     assert.equal((await getAvailability(query, other)).seats[1].reason, 'INACTIVE');

@@ -36,7 +36,6 @@ export default function Page() {
   return (
     <main className="module-page cio">
       <div>
-        <p className="owner">Phụ trách: TV6</p>
         <h1>Check-in / out</h1>
         <p>Nhập mã đặt chỗ của sinh viên để check-in hoặc check-out.</p>
       </div>

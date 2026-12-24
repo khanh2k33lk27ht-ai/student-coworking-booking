@@ -44,7 +44,7 @@ export async function request(operationId, { path = {}, query = {}, body, signal
     err.status = res.status;
     err.code = payload?.code;
     err.details = payload?.details;
-    if (res.status === 401 && unauthorizedHandler && !['login', 'register', 'getMe'].includes(operationId)) {
+    if (res.status === 401 && err.code !== 'INVALID_CREDENTIALS' && unauthorizedHandler && !['login', 'register', 'getMe'].includes(operationId)) {
       unauthorizedHandler(err);
     }
     throw err;

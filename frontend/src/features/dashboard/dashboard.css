@@ -4,8 +4,9 @@
   --blue: #1e4fa5;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  width: 100%;
   max-width: 1500px;
-  margin: auto;
+  margin-inline: auto;
   container-type: inline-size;
 }
 .db-title, .db-spaces li > div, .db-spaces > div, .db-status > div {

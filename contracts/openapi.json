@@ -5126,6 +5126,689 @@
           ]
         }
       }
+    },
+    "/admin/maintenance/relocation-preview": {
+      "post": {
+        "operationId": "previewMaintenanceRelocation",
+        "tags": [
+          "operations"
+        ],
+        "summary": "Xem trước điều phối khi bảo trì",
+        "description": "Chỉ đọc, không sửa DB; trả danh sách ghế cũ -> ghế mới và previewToken.",
+        "x-owner": "TV7",
+        "x-module": "operations",
+        "x-roles": [
+          "ADMIN"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Browser tự gửi; Postman đặt APP_ORIGIN (mặc định http://localhost:5173)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelocationPreviewInput"
+              },
+              "example": {
+                "scopeType": "SEAT",
+                "targetIds": [
+                  1
+                ],
+                "date": "2030-01-02",
+                "slotIds": [
+                  1
+                ],
+                "reason": "Sửa ổ cắm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RelocationPreview"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error501"
+          }
+        },
+        "x-error-codes": {
+          "400": [
+            "INVALID_INPUT",
+            "INVALID_JSON"
+          ],
+          "401": [
+            "UNAUTHENTICATED",
+            "SESSION_EXPIRED",
+            "ACCOUNT_DISABLED"
+          ],
+          "403": [
+            "FORBIDDEN",
+            "ORIGIN_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "MAINTENANCE_BLOCKED",
+            "RESOURCE_IN_USE"
+          ],
+          "500": [
+            "INTERNAL_ERROR"
+          ],
+          "501": [
+            "NOT_IMPLEMENTED",
+            "AUTH_NOT_IMPLEMENTED"
+          ]
+        }
+      }
+    },
+    "/admin/maintenance/relocation-confirm": {
+      "post": {
+        "operationId": "confirmMaintenanceRelocation",
+        "tags": [
+          "operations"
+        ],
+        "summary": "Xác nhận điều phối và tạo bảo trì",
+        "description": "Transaction nguyên tử: kiểm tra previewToken/version, chuyển ghế, hủy đơn hết chỗ, tạo block bảo trì.",
+        "x-owner": "TV7",
+        "x-module": "operations",
+        "x-roles": [
+          "ADMIN"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Browser tự gửi; Postman đặt APP_ORIGIN (mặc định http://localhost:5173)."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelocationConfirmInput"
+              },
+              "example": {
+                "scopeType": "SEAT",
+                "targetIds": [
+                  1
+                ],
+                "date": "2030-01-02",
+                "slotIds": [
+                  1
+                ],
+                "reason": "Sửa ổ cắm",
+                "previewToken": "tok-1",
+                "confirmCancellations": true,
+                "decisions": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RelocationConfirmResult"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error501"
+          }
+        },
+        "x-error-codes": {
+          "400": [
+            "INVALID_INPUT",
+            "INVALID_JSON"
+          ],
+          "401": [
+            "UNAUTHENTICATED",
+            "SESSION_EXPIRED",
+            "ACCOUNT_DISABLED"
+          ],
+          "403": [
+            "FORBIDDEN",
+            "ORIGIN_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "IMPACT_CHANGED",
+            "MAINTENANCE_BLOCKED",
+            "RESOURCE_IN_USE",
+            "SEAT_UNAVAILABLE"
+          ],
+          "500": [
+            "INTERNAL_ERROR"
+          ],
+          "501": [
+            "NOT_IMPLEMENTED",
+            "AUTH_NOT_IMPLEMENTED"
+          ]
+        }
+      }
+    },
+    "/admin/maintenance/{id}/relocations": {
+      "get": {
+        "operationId": "listMaintenanceRelocations",
+        "tags": [
+          "operations"
+        ],
+        "summary": "Danh sách điều phối của block bảo trì",
+        "description": "",
+        "x-owner": "TV7",
+        "x-module": "operations",
+        "x-roles": [
+          "ADMIN"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RelocationRecord"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error501"
+          }
+        },
+        "x-error-codes": {
+          "400": [
+            "INVALID_INPUT",
+            "INVALID_JSON"
+          ],
+          "401": [
+            "UNAUTHENTICATED",
+            "SESSION_EXPIRED",
+            "ACCOUNT_DISABLED"
+          ],
+          "403": [
+            "FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "500": [
+            "INTERNAL_ERROR"
+          ],
+          "501": [
+            "NOT_IMPLEMENTED",
+            "AUTH_NOT_IMPLEMENTED"
+          ]
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "tags": [
+          "operations"
+        ],
+        "summary": "Danh sách thông báo cá nhân",
+        "description": "",
+        "x-owner": "TV7",
+        "x-module": "operations",
+        "x-roles": [
+          "STUDENT",
+          "ADMIN"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Notification"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error501"
+          }
+        },
+        "x-error-codes": {
+          "400": [
+            "INVALID_INPUT",
+            "INVALID_JSON"
+          ],
+          "401": [
+            "UNAUTHENTICATED",
+            "SESSION_EXPIRED",
+            "ACCOUNT_DISABLED"
+          ],
+          "403": [
+            "FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "500": [
+            "INTERNAL_ERROR"
+          ],
+          "501": [
+            "NOT_IMPLEMENTED",
+            "AUTH_NOT_IMPLEMENTED"
+          ]
+        }
+      }
+    },
+    "/notifications/{id}/read": {
+      "patch": {
+        "operationId": "markNotificationRead",
+        "tags": [
+          "operations"
+        ],
+        "summary": "Đánh dấu đã đọc thông báo",
+        "description": "",
+        "x-owner": "TV7",
+        "x-module": "operations",
+        "x-roles": [
+          "STUDENT",
+          "ADMIN"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Browser tự gửi; Postman đặt APP_ORIGIN (mặc định http://localhost:5173)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Notification"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error501"
+          }
+        },
+        "x-error-codes": {
+          "400": [
+            "INVALID_INPUT",
+            "INVALID_JSON"
+          ],
+          "401": [
+            "UNAUTHENTICATED",
+            "SESSION_EXPIRED",
+            "ACCOUNT_DISABLED"
+          ],
+          "403": [
+            "FORBIDDEN",
+            "ORIGIN_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "500": [
+            "INTERNAL_ERROR"
+          ],
+          "501": [
+            "NOT_IMPLEMENTED",
+            "AUTH_NOT_IMPLEMENTED"
+          ]
+        }
+      }
+    },
+    "/reservations/{id}/history": {
+      "get": {
+        "operationId": "getReservationHistory",
+        "tags": [
+          "operations"
+        ],
+        "summary": "Lịch sử thay đổi của đơn",
+        "description": "",
+        "x-owner": "TV7",
+        "x-module": "operations",
+        "x-roles": [
+          "STUDENT",
+          "ADMIN"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BookingHistoryItem"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error501"
+          }
+        },
+        "x-error-codes": {
+          "400": [
+            "INVALID_INPUT",
+            "INVALID_JSON"
+          ],
+          "401": [
+            "UNAUTHENTICATED",
+            "SESSION_EXPIRED",
+            "ACCOUNT_DISABLED"
+          ],
+          "403": [
+            "FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "500": [
+            "INTERNAL_ERROR"
+          ],
+          "501": [
+            "NOT_IMPLEMENTED",
+            "AUTH_NOT_IMPLEMENTED"
+          ]
+        }
+      }
     }
   },
   "components": {
@@ -6832,6 +7515,583 @@
         },
         "required": [
           "status"
+        ]
+      },
+      "RelocationPreviewInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scopeType": {
+            "type": "string",
+            "enum": [
+              "SEAT",
+              "DESK"
+            ]
+          },
+          "targetIds": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "slotIds": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "scopeType",
+          "targetIds",
+          "date",
+          "slotIds",
+          "reason"
+        ]
+      },
+      "RelocationPlanItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "bookingId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "bookingCode": {
+            "$ref": "#/components/schemas/BookingCode"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/BookingStatus"
+          },
+          "userId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "slotId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "oldSeatId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "oldSeatCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "oldDeskCode": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 30
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "RELOCATE",
+              "CANCEL"
+            ]
+          },
+          "proposedSeatId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposedSeatCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposedDeskCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 30
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "priority": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "SAME_DESK",
+                  "SAME_SPACE"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "bookingId",
+          "bookingCode",
+          "version",
+          "status",
+          "userId",
+          "slotId",
+          "oldSeatId",
+          "oldSeatCode",
+          "oldDeskCode",
+          "action",
+          "proposedSeatId",
+          "proposedSeatCode",
+          "proposedDeskCode",
+          "priority"
+        ]
+      },
+      "RelocationPreview": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "blockingReason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "previewToken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "affectedBookings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelocationPlanItem"
+            }
+          },
+          "summary": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "totalAffected": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "relocateCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "cancelCount": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "totalAffected",
+              "relocateCount",
+              "cancelCount"
+            ]
+          }
+        },
+        "required": [
+          "allowed",
+          "blockingReason",
+          "previewToken",
+          "affectedBookings",
+          "summary"
+        ]
+      },
+      "RelocationConfirmInput": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scopeType": {
+            "type": "string",
+            "enum": [
+              "SEAT",
+              "DESK"
+            ]
+          },
+          "targetIds": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "slotIds": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "previewToken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confirmCancellations": {
+            "type": "boolean"
+          },
+          "decisions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bookingId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "action": {
+                  "type": "string",
+                  "enum": [
+                    "RELOCATE",
+                    "CANCEL"
+                  ]
+                },
+                "newSeatId": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "bookingId",
+                "version",
+                "action",
+                "newSeatId"
+              ]
+            }
+          }
+        },
+        "required": [
+          "scopeType",
+          "targetIds",
+          "date",
+          "slotIds",
+          "reason",
+          "previewToken",
+          "confirmCancellations",
+          "decisions"
+        ]
+      },
+      "RelocationRecord": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "operationId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "maintenanceBlockId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bookingId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "oldSeatId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "newSeatId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "actorId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "operationId",
+          "maintenanceBlockId",
+          "bookingId",
+          "oldSeatId",
+          "newSeatId",
+          "reason",
+          "actorId",
+          "createdAt"
+        ]
+      },
+      "RelocationConfirmResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "operationId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaintenanceBlock"
+            }
+          },
+          "relocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RelocationRecord"
+            }
+          },
+          "cancelledBookingIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        },
+        "required": [
+          "operationId",
+          "blocks",
+          "relocations",
+          "cancelledBookingIds"
+        ]
+      },
+      "Notification": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "userId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "bookingId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "readAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "type",
+          "bookingId",
+          "message",
+          "readAt",
+          "createdAt"
+        ]
+      },
+      "BookingHistoryItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "bookingId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actorId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action": {
+            "type": "string",
+            "minLength": 1
+          },
+          "oldSnapshot": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "newSnapshot": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "bookingId",
+          "actorId",
+          "action",
+          "oldSnapshot",
+          "newSnapshot",
+          "reason",
+          "createdAt"
         ]
       }
     },
