@@ -1,9 +1,14 @@
 import 'dotenv/config';
-import { createApp } from './app.js';
-import { closePool } from './config/database.js';
-const port = Number(process.env.PORT || 3000);
-const server = createApp().listen(port, '127.0.0.1', () => console.log('API: http://localhost:' + port));
-async function stop() {
-  server.close(async () => { await closePool(); process.exit(0); });
+import { startServer } from './start-server.js';
+
+const { server, stop } = await startServer(Number(process.env.PORT || 3000));
+console.log('API: http://localhost:' + server.address().port);
+
+function shutdown() {
+  stop().catch(error => {
+    console.error('Shutdown failed:', error.code || error.name);
+    process.exitCode = 1;
+  });
 }
-process.on('SIGINT', stop); process.on('SIGTERM', stop);
+process.once('SIGINT', shutdown);
+process.once('SIGTERM', shutdown);

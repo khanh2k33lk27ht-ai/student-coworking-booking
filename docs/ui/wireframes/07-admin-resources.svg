@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="580" viewBox="0 0 960 580" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="960" height="580" fill="#f3f6fb"/>
+  <rect width="960" height="56" fill="#102a43"/>
+  <text x="24" y="34" fill="#fff" font-size="18" font-weight="800">StudySpace</text>
+  <text x="136" y="34" fill="#9fb6cf" font-size="14">|  Nhóm 07 · Quản lý tài nguyên (/admin/resources) — TV2</text>
+  <rect x="850" y="15" width="86" height="28" rx="14" fill="#fde68a"/>
+  <text x="893" y="33" fill="#713f12" font-size="12" font-weight="800" text-anchor="middle">QT</text>
+
+  <rect x="0" y="56" width="200" height="524" fill="#fff" stroke="#dce3ee"/>
+  <text x="20" y="88" fill="#6b7d94" font-size="11" font-weight="700">QUẢN TRỊ</text>
+  <text x="24" y="119" fill="#2f435c" font-size="13">Tài khoản</text>
+  <rect x="12" y="132" width="176" height="32" rx="7" fill="#eaf1ff"/>
+  <text x="24" y="153" fill="#1e4fa5" font-size="13" font-weight="700">Tài nguyên</text>
+  <text x="24" y="185" fill="#2f435c" font-size="13">Quản lý đơn</text>
+  <text x="24" y="217" fill="#2f435c" font-size="13">Check-in/out</text>
+  <text x="24" y="249" fill="#2f435c" font-size="13">Bảo trì</text>
+  <text x="24" y="281" fill="#2f435c" font-size="13">Xử lý vi phạm</text>
+  <text x="24" y="313" fill="#2f435c" font-size="13">Tổng quan</text>
+
+  <text x="228" y="94" fill="#5b6d85" font-size="11" font-weight="700">WIREFRAME 07 · 12 API /admin/spaces · /desks · /seats · /amenities · /slots</text>
+  <text x="228" y="122" fill="#102a43" font-size="22" font-weight="800">Quản lý tài nguyên</text>
+  <rect x="780" y="96" width="154" height="36" rx="7" fill="#1e4fa5"/>
+  <text x="857" y="119" fill="#fff" font-size="12" font-weight="700" text-anchor="middle">+ Thêm không gian</text>
+
+  <rect x="228" y="146" width="706" height="378" rx="10" fill="#fff" stroke="#dce3ee"/>
+  <!-- Tabs -->
+  <text x="252" y="178" fill="#1e4fa5" font-size="13" font-weight="700">Không gian</text>
+  <line x1="248" y1="188" x2="328" y2="188" stroke="#1e4fa5" stroke-width="2.5"/>
+  <text x="358" y="178" fill="#5b6d85" font-size="13" font-weight="600">Bàn và ghế</text>
+  <text x="456" y="178" fill="#5b6d85" font-size="13" font-weight="600">Tiện ích</text>
+  <text x="536" y="178" fill="#5b6d85" font-size="13" font-weight="600">Khung giờ (60p)</text>
+  <line x1="248" y1="190" x2="914" y2="190" stroke="#dce3ee"/>
+
+  <rect x="248" y="210" width="666" height="30" fill="#f8fafc"/>
+  <text x="262" y="230" fill="#5b6d85" font-size="11" font-weight="700">Không gian</text>
+  <text x="440" y="230" fill="#5b6d85" font-size="11" font-weight="700">Vị trí</text>
+  <text x="596" y="230" fill="#5b6d85" font-size="11" font-weight="700">Giờ mở cửa</text>
+  <text x="720" y="230" fill="#5b6d85" font-size="11" font-weight="700">Trạng thái</text>
+  <text x="836" y="230" fill="#5b6d85" font-size="11" font-weight="700">Thao tác</text>
+
+  <text x="262" y="268" fill="#102a43" font-size="12" font-weight="700">Phòng học A</text>
+  <text x="440" y="268" fill="#334155" font-size="12">Tầng 2</text>
+  <text x="596" y="268" fill="#334155" font-size="12">08:00 – 18:00</text>
+  <rect x="720" y="252" width="76" height="22" rx="11" fill="#e7f6ee"/>
+  <text x="758" y="267" fill="#166534" font-size="10" font-weight="700" text-anchor="middle">Hoạt động</text>
+  <text x="836" y="268" fill="#1e4fa5" font-size="12" font-weight="600">Chỉnh sửa</text>
+  <line x1="248" y1="286" x2="914" y2="286" stroke="#eef1f5"/>
+
+  <text x="262" y="318" fill="#102a43" font-size="12" font-weight="700">Phòng học B</text>
+  <text x="440" y="318" fill="#334155" font-size="12">Tầng 3</text>
+  <text x="596" y="318" fill="#334155" font-size="12">07:00 – 21:00</text>
+  <rect x="720" y="302" width="76" height="22" rx="11" fill="#f1f5f9"/>
+  <text x="758" y="317" fill="#475569" font-size="10" font-weight="700" text-anchor="middle">Tạm ngừng</text>
+  <text x="836" y="318" fill="#1e4fa5" font-size="12" font-weight="600">Chỉnh sửa</text>
+
+  <rect x="248" y="368" width="666" height="66" rx="8" fill="#f8fafc" stroke="#dce3ee"/>
+  <text x="268" y="396" fill="#102a43" font-size="13" font-weight="700">Phòng học A · 3 bàn · 12 ghế</text>
+  <text x="268" y="418" fill="#5b6d85" font-size="11">Tiện ích: Wi-Fi · Ổ điện · Điều hòa</text>
+  <rect x="748" y="384" width="146" height="32" rx="7" fill="#fff" stroke="#b9c5d6"/>
+  <text x="821" y="405" fill="#102a43" font-size="12" font-weight="600" text-anchor="middle">Xem bàn và ghế</text>
+
+  <text x="248" y="476" fill="#5b6d85" font-size="11">Soft disable thay xóa cứng để giữ lịch sử; từ chối 409 RESOURCE_IN_USE nếu còn booking/block tương lai.</text>
+</svg>

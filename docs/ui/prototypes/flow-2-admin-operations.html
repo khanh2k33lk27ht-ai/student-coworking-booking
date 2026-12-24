@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prototype Luồng 2 — Quản trị viên vận hành (StudySpace · TV3)</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, sans-serif; color: #16253a; background: #f3f6fb; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    .topbar { background: #102a43; color: #fff; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .badge-proto { background: #fde68a; color: #713f12; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
+    .wrap { max-width: 1080px; margin: 20px auto; padding: 0 18px; display: grid; gap: 16px; }
+    .banner { background: #fff5e0; border: 1px solid #f2be5c; color: #8a5200; border-radius: 8px; padding: 10px 14px; font-size: 13px; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab { padding: 8px 14px; border-radius: 999px; border: 1px solid #dce3ee; background: #fff; color: #5b6d85; font-size: 13px; font-weight: 650; cursor: pointer; }
+    .tab.active { background: #1e4fa5; border-color: #1e4fa5; color: #fff; }
+    .card { background: #fff; border: 1px solid #dce3ee; border-radius: 10px; padding: 22px; display: grid; gap: 14px; }
+    h2 { margin: 0; color: #102a43; }
+    .muted { color: #5b6d85; font-size: 13px; margin: 0; }
+    .btn { font: inherit; font-weight: 700; font-size: 13px; padding: 8px 14px; border-radius: 8px; border: 1px solid #1e4fa5; background: #1e4fa5; color: #fff; cursor: pointer; }
+    .btn.secondary { background: #fff; color: #1e4fa5; }
+    .btn.danger { background: #991b1b; border-color: #991b1b; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #eef1f5; }
+    input { font: inherit; padding: 8px 10px; border: 1px solid #b9c5d6; border-radius: 8px; }
+    .alert { padding: 12px 14px; border-radius: 8px; font-size: 13.5px; }
+    .alert.ok { background: #e7f6ee; border: 1px solid #7dc7a0; color: #166534; }
+    .alert.warn { background: #fff5e0; border: 1px solid #f2be5c; color: #8a5200; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    .kpi { border: 1px solid #dce3ee; border-radius: 10px; padding: 16px; background: #f8fafc; }
+    .kpi strong { display: block; font-size: 28px; color: #102a43; margin-top: 6px; }
+    .hidden { display: none !important; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div><strong>StudySpace</strong> · Luồng 2: Quản trị viên vận hành</div>
+    <span class="badge-proto">PROTOTYPE TĨNH · DỮ LIỆU MINH HỌA</span>
+  </header>
+
+  <main class="wrap">
+    <div class="banner">
+      Lưu ý: Prototype UX bấm được do TV3 tạo (dữ liệu mẫu tĩnh trong bộ nhớ trình duyệt, không gọi API/DB thật).
+    </div>
+
+    <nav class="tabs" aria-label="Các màn quản trị">
+      <button class="tab active" data-tab="0">1. Duyệt / từ chối đơn</button>
+      <button class="tab" data-tab="1">2. Check-in / Check-out</button>
+      <button class="tab" data-tab="2">3. Bảo trì ghế</button>
+      <button class="tab" data-tab="3">4. Xử lý vi phạm</button>
+      <button class="tab" data-tab="4">5. Tổng quan KPI</button>
+    </nav>
+
+    <!-- Tab 0: Bookings -->
+    <section class="card" id="tab-0">
+      <h2>Quản lý đơn đặt chỗ (/admin/bookings — TV5)</h2>
+      <table>
+        <thead><tr><th>Mã đơn</th><th>Ghế / Giờ</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+        <tbody id="admin-bookings"></tbody>
+      </table>
+      <div id="reject-box" class="alert warn hidden">
+        <div class="row">
+          <strong id="reject-label">Từ chối đơn:</strong>
+          <input id="reject-reason" placeholder="Nhập lý do bắt buộc…" style="flex:1;min-width:200px;" />
+          <button class="btn danger" onclick="confirmReject()">Xác nhận từ chối</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 1: Check-in/out -->
+    <section class="card hidden" id="tab-1">
+      <h2>Check-in / Check-out bằng mã (/admin/check-in-out — TV6)</h2>
+      <div class="row">
+        <input id="cio-code" value="BK-A0319H7XQ2" style="min-width:240px;font-weight:700;letter-spacing:.05em;" />
+        <button class="btn" onclick="runCio('IN_USE')">Check-in</button>
+        <button class="btn secondary" onclick="runCio('COMPLETED')">Check-out</button>
+      </div>
+      <div id="cio-result" class="alert ok hidden"></div>
+    </section>
+
+    <!-- Tab 2: Maintenance -->
+    <section class="card hidden" id="tab-2">
+      <h2>Bảo trì ghế (/admin/maintenance — TV7)</h2>
+      <p class="muted">Bước 1: Preview đơn bị ảnh hưởng → Bước 2: Xác nhận block và hủy nguyên tử.</p>
+      <div class="row">
+        <input value="Phòng học A · B02 · 20/12/2026 · 10:00–11:00" readonly style="flex:1;min-width:260px;" />
+        <button class="btn secondary" onclick="previewMaint()">Xem đơn bị ảnh hưởng</button>
+      </div>
+      <div id="maint-preview" class="alert warn hidden">
+        <strong>1 đơn sẽ bị hủy nguyên tử:</strong> BK-B0235T4RQ9 (CONFIRMED). Gỡ block sẽ KHÔNG khôi phục đơn đã hủy.
+        <div class="row" style="margin-top:8px;">
+          <button class="btn danger" onclick="blockMaint()">Chặn ghế &amp; hủy 1 đơn</button>
+        </div>
+      </div>
+      <div id="maint-done" class="alert ok hidden">
+        Đã tạo block bảo trì và hủy đơn liên quan.
+        <button class="btn secondary" style="margin-left:8px;" onclick="releaseMaint()">Gỡ bảo trì</button>
+      </div>
+    </section>
+
+    <!-- Tab 3: Violations -->
+    <section class="card hidden" id="tab-3">
+      <h2>Xử lý báo cáo vi phạm (/admin/violations — TV7)</h2>
+      <div class="row" style="justify-content:space-between;padding:12px;border:1px solid #dce3ee;border-radius:8px;">
+        <div>
+          <strong>#12 · BK-B0235T4RQ9</strong> · <span id="v-status">OPEN</span>
+          <div class="muted">Ổ điện ở ghế B02 bị lỏng.</div>
+        </div>
+        <div class="row">
+          <input id="v-note" placeholder="Ghi chú xử lý…" />
+          <button class="btn" id="v-btn" onclick="resolveV()">Đánh dấu RESOLVED</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: Dashboard -->
+    <section class="card hidden" id="tab-4">
+      <h2>Tổng quan thống kê (/admin/dashboard — TV8)</h2>
+      <div class="kpis" id="kpi-box"></div>
+      <p class="muted">Dữ liệu KPI trong prototype phản ánh trực tiếp thao tác mô phỏng ở các tab trên. Công thức chuẩn: <code>noShowRate = NO_SHOW / (NO_SHOW + IN_USE + COMPLETED)</code>.</p>
+    </section>
+  </main>
+
+  <script>
+    const orders = [
+      { code: 'BK-A0319H7XQ2', seat: 'A03 · 09:00–10:00', status: 'PENDING' },
+      { code: 'BK-B0235T4RQ9', seat: 'B02 · 10:00–11:00', status: 'CONFIRMED' },
+    ];
+    let rejectIdx = null;
+
+    function openTab(idx) {
+      document.querySelectorAll('section.card').forEach((el, i) => el.classList.toggle('hidden', i !== idx));
+      document.querySelectorAll('.tab').forEach((el, i) => el.classList.toggle('active', i === idx));
+      if (idx === 0) renderOrders();
+      if (idx === 4) renderKpis();
+    }
+    document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => openTab(Number(b.dataset.tab))));
+
+    function renderOrders() {
+      document.getElementById('admin-bookings').innerHTML = orders.map((o, i) => `
+        <tr>
+          <td><strong>${o.code}</strong></td>
+          <td>${o.seat}</td>
+          <td>${o.status}</td>
+          <td>
+            ${o.status === 'PENDING' ? `
+              <button class="btn" onclick="approve(${i})">Duyệt</button>
+              <button class="btn danger" onclick="openReject(${i})">Từ chối</button>` : '—'}
+          </td>
+        </tr>`).join('');
+    }
+    function approve(i) { orders[i].status = 'CONFIRMED'; renderOrders(); }
+    function openReject(i) {
+      rejectIdx = i;
+      document.getElementById('reject-label').textContent = `Từ chối ${orders[i].code}:`;
+      document.getElementById('reject-box').classList.remove('hidden');
+    }
+    function confirmReject() {
+      const reason = document.getElementById('reject-reason').value.trim();
+      if (!reason) return alert('Bắt buộc nhập lý do từ chối.');
+      orders[rejectIdx].status = 'REJECTED';
+      document.getElementById('reject-box').classList.add('hidden');
+      renderOrders();
+    }
+    function runCio(next) {
+      const code = document.getElementById('cio-code').value.trim().toUpperCase();
+      const target = orders.find((o) => o.code === code);
+      const box = document.getElementById('cio-result');
+      box.classList.remove('hidden');
+      if (!target) { box.textContent = `404 NOT_FOUND: Không tìm thấy mã ${code}.`; return; }
+      target.status = next;
+      box.textContent = `Thành công: ${code} chuyển sang ${next}.`;
+    }
+    function previewMaint() { document.getElementById('maint-preview').classList.remove('hidden'); }
+    function blockMaint() {
+      orders[1].status = 'CANCELLED';
+      document.getElementById('maint-preview').classList.add('hidden');
+      document.getElementById('maint-done').classList.remove('hidden');
+    }
+    function releaseMaint() {
+      document.getElementById('maint-done').textContent = 'Đã gỡ bảo trì. Đơn BK-B0235T4RQ9 vẫn giữ trạng thái CANCELLED (không khôi phục).';
+    }
+    function resolveV() {
+      if (!document.getElementById('v-note').value.trim()) return alert('Vui lòng nhập ghi chú xử lý.');
+      document.getElementById('v-status').textContent = 'RESOLVED';
+      document.getElementById('v-btn').disabled = true;
+    }
+    function renderKpis() {
+      const count = (st) => orders.filter((o) => o.status === st).length;
+      const denom = count('IN_USE') + count('COMPLETED');
+      const noShowRate = denom ? '0%' : 'N/A';
+      document.getElementById('kpi-box').innerHTML = `
+        <div class="kpi"><span class="muted">Tổng số đơn</span><strong>${orders.length}</strong></div>
+        <div class="kpi"><span class="muted">Chờ duyệt</span><strong>${count('PENDING')}</strong></div>
+        <div class="kpi"><span class="muted">Đang dùng / Hoàn thành</span><strong>${denom}</strong></div>
+        <div class="kpi"><span class="muted">Tỷ lệ vắng mặt</span><strong>${noShowRate}</strong></div>`;
+    }
+    renderOrders();
+  </script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="580" viewBox="0 0 960 580" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="960" height="580" fill="#f3f6fb"/>
+  <rect width="960" height="56" fill="#102a43"/>
+  <text x="24" y="34" fill="#fff" font-size="18" font-weight="800">StudySpace</text>
+  <text x="136" y="34" fill="#9fb6cf" font-size="14">|  Nhóm 02 · Hồ sơ cá nhân (/student/profile) — TV1</text>
+  <rect x="802" y="15" width="134" height="28" rx="14" fill="#dbeafe"/>
+  <text x="869" y="33" fill="#102a43" font-size="12" font-weight="700" text-anchor="middle">SV / QT · Đăng xuất</text>
+
+  <rect x="0" y="56" width="200" height="524" fill="#fff" stroke="#dce3ee"/>
+  <text x="20" y="88" fill="#6b7d94" font-size="11" font-weight="700">SINH VIÊN</text>
+  <rect x="12" y="98" width="176" height="32" rx="7" fill="#eaf1ff"/>
+  <text x="24" y="119" fill="#1e4fa5" font-size="13" font-weight="700">Hồ sơ</text>
+  <text x="24" y="153" fill="#2f435c" font-size="13">Tìm chỗ học</text>
+  <text x="24" y="185" fill="#2f435c" font-size="13">Đặt chỗ</text>
+  <text x="24" y="217" fill="#2f435c" font-size="13">Đơn của tôi</text>
+  <text x="24" y="249" fill="#2f435c" font-size="13">Báo vi phạm</text>
+
+  <text x="232" y="96" fill="#5b6d85" font-size="11" font-weight="700">WIREFRAME 02 · GET /me · PATCH /me · PATCH /me/password</text>
+  <text x="232" y="124" fill="#102a43" font-size="24" font-weight="800">Hồ sơ tài khoản</text>
+
+  <!-- Profile Info -->
+  <rect x="232" y="150" width="335" height="330" rx="10" fill="#fff" stroke="#dce3ee"/>
+  <text x="256" y="184" fill="#102a43" font-size="16" font-weight="700">Thông tin cá nhân</text>
+  <text x="256" y="218" fill="#31445d" font-size="12" font-weight="600">Email (chỉ đọc)</text>
+  <rect x="256" y="226" width="287" height="38" rx="7" fill="#f1f5f9" stroke="#dce3ee"/>
+  <text x="268" y="250" fill="#475569" font-size="12">minhan@example.edu.vn</text>
+  <text x="256" y="290" fill="#31445d" font-size="12" font-weight="600">Họ và tên</text>
+  <rect x="256" y="298" width="287" height="38" rx="7" fill="#fff" stroke="#b9c5d6"/>
+  <text x="268" y="322" fill="#16253a" font-size="12">Nguyễn Minh An</text>
+  <text x="256" y="362" fill="#5b6d85" font-size="12">Vai trò: STUDENT · Trạng thái: Hoạt động</text>
+  <rect x="256" y="388" width="160" height="38" rx="7" fill="#1e4fa5"/>
+  <text x="336" y="412" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">Lưu thay đổi</text>
+  <text x="256" y="454" fill="#5b6d85" font-size="11">Không cho sửa email, role hoặc isActive tại API này.</text>
+
+  <!-- Change password -->
+  <rect x="593" y="150" width="335" height="330" rx="10" fill="#fff" stroke="#dce3ee"/>
+  <text x="617" y="184" fill="#102a43" font-size="16" font-weight="700">Đổi mật khẩu</text>
+  <text x="617" y="218" fill="#31445d" font-size="12" font-weight="600">Mật khẩu hiện tại</text>
+  <rect x="617" y="226" width="287" height="38" rx="7" fill="#fff" stroke="#b9c5d6"/>
+  <text x="617" y="290" fill="#31445d" font-size="12" font-weight="600">Mật khẩu mới</text>
+  <rect x="617" y="298" width="287" height="38" rx="7" fill="#fff" stroke="#b9c5d6"/>
+  <rect x="617" y="362" width="176" height="38" rx="7" fill="#fff" stroke="#1e4fa5"/>
+  <text x="705" y="386" fill="#1e4fa5" font-size="13" font-weight="700" text-anchor="middle">Cập nhật mật khẩu</text>
+  <rect x="617" y="418" width="287" height="40" rx="7" fill="#fff5e0" stroke="#f2be5c"/>
+  <text x="629" y="442" fill="#8a5200" font-size="11">Đổi thành công → tăng token_version &amp; đăng nhập lại</text>
+</svg>
