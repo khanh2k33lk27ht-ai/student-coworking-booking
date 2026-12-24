@@ -37,7 +37,7 @@ Tuân thủ [business rules](../srs/business-rules.md) BR01–03, BR07–08 và 
 - **Backend:** `backend/src/modules/discovery/{time.js,repository.js,service.js,routes.js}`.
 - **Shared UI:** `frontend/src/layouts/AppLayout.jsx`, `frontend/src/app/{App.jsx,routes.jsx}`, `frontend/src/components/{AuthContext.jsx,RouteGuard.jsx,UiPrimitives.jsx}`, `frontend/src/services/api.js`, `frontend/src/styles/global.css`, `frontend/index.html`.
 - **Feature UI:** `frontend/src/features/discovery/{index.jsx,SpaceCard.jsx,SpaceDetailPanel.jsx,utils.js,discovery.css}`.
-- **UI/UX:** [docs/ui/README.md](../ui/README.md), [10 wireframe SVG](../ui/wireframes/README.md), [Luồng 1 HTML prototype](../ui/prototypes/flow-1-student-booking.html), [Luồng 2 HTML prototype](../ui/prototypes/flow-2-admin-operations.html).
+- **UI/UX:** [docs/ui/README.md](../ui/README.md), [Luồng 1 HTML prototype](../ui/prototypes/flow-1-student-booking.html), [Luồng 2 HTML prototype](../ui/prototypes/flow-2-admin-operations.html).
 
 Phiên và quyền được xác minh ở middleware TV1. Khả dụng dùng BookingService của TV4.
 
@@ -64,5 +64,4 @@ Phiên và quyền được xác minh ở middleware TV1. Khả dụng dùng Boo
 - **PR:** https://github.com/khanh2k33lk27ht-ai/student-coworking-booking/pull/3 (vào `develop`, reviewer chính: TV5).
 - `npm test`: **31/31 pass** (trong đó **11 test mới của TV3** tại `backend/tests/discovery.test.js`, gồm cả contract/validation/utils).
 - `npm run build`: Vite production build thành công.
-- Kiểm tra trình duyệt (Headless Chrome CDP, `CONSOLE_EXCEPTIONS: 0`): đã lưu 6 ảnh minh chứng tại [docs/ui/screenshots/README.md](../ui/screenshots/README.md) (ghi rõ ảnh live dev 501 vs kiểm tra bố cục CDP vs prototype tĩnh). Đã xác nhận TV3 → TV4 bàn giao URL `/student/booking?seatId=3&slotId=2&date=2026-12-22&spaceId=1` và bổ sung đối chiếu trực tiếp với PR #5 của TV4 (lọc slot trong `[opens_at, closes_at]` và giữ `spaceId` khi quay lại từ TV4).
-- SQL repository mới được kiểm bằng fake db (kiểm câu lệnh + tham số hóa); **chưa chạy trên PostgreSQL thật** trên máy TV3 (ghi nhận thêm TV4 đã chạy thử API đọc `d252e52` trên PostgreSQL 17.12 trong PR #5).
+- [Kết quả kiểm thử giao diện sau tích hợp](../testing/evidence/edge-c907ca8.txt)

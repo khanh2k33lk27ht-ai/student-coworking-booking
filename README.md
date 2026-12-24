@@ -1,89 +1,119 @@
-# StudySpace · Đặt chỗ học cho sinh viên HUST
+# StudySpace – Hệ thống đặt chỗ học cho sinh viên HUST
 
-Sinh viên tìm phòng, chọn ghế và gửi đơn. Quản trị viên duyệt đơn, nhận/trả chỗ theo mã, quản lý tài nguyên, bảo trì, vi phạm và thống kê. Bản tích hợp gồm 8 module, 13 route giao diện, 40 API nghiệp vụ, 2 API health và 10 bảng PostgreSQL.
+Đồ án Nhập môn Công nghệ phần mềm của Nhóm 1. Sinh viên tìm phòng theo thời gian và tiện ích, chọn ghế trên sơ đồ và gửi đơn đặt chỗ. Quản trị viên duyệt đơn, nhận và trả chỗ theo mã, quản lý tài nguyên, bảo trì, xử lý vi phạm và xem thống kê.
 
-## 1. Lấy mã và cài đặt
+| Thành phần | Chức năng | Công nghệ | Cổng mặc định |
+|---|---|---|---|
+| [frontend](frontend/) | Giao diện sinh viên và quản trị viên | React 18, React Router 6, Vite 6 | 5173 |
+| [backend](backend/) | REST API, xác thực và đồng bộ trạng thái đơn | Node.js, Express 4 | 3000 |
+| [database](database/) | Lược đồ 10 bảng và dữ liệu mẫu | PostgreSQL | 5432 |
+| [contracts](contracts/) | Đặc tả API và bộ request kiểm thử | [OpenAPI](contracts/openapi.json), [Postman](contracts/postman-collection.json) | — |
 
-Cần Git, Node.js 22 trở lên, npm và PostgreSQL đang chạy. Đã kiểm tra với Node 26.14.0, npm 11.21.3 và PostgreSQL 19.0 trên Windows. Dùng thư mục gốc của monorepo để chạy các lệnh. Nếu PowerShell chặn npm.ps1, thay npm bằng npm.cmd.
+## Chạy nhanh
 
-```sh
-git clone https://github.com/khanh2k33lk27ht-ai/student-coworking-booking.git
-cd student-coworking-booking
-git switch develop
-npm ci
+Cần **Node.js 22 trở lên**, npm và PostgreSQL đang chạy. Dùng PowerShell tại thư mục gốc của dự án. Trên macOS hoặc Linux, dùng `npm` thay cho `npm.cmd`.
+
+**Nếu máy đã có dữ liệu và cấu hình**, chuyển thẳng đến [Khởi động ứng dụng](#khởi-động-ứng-dụng).
+
+### 1. Cài đặt lần đầu
+
+Tải mã nguồn hoặc clone [repository](https://github.com/khanh2k33lk27ht-ai/student-coworking-booking). Mở thư mục chứa `package-lock.json` và chạy các lệnh sau để cài cả frontend lẫn backend.
+
+```powershell
+npm.cmd ci
+if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }
 ```
 
-**Lưu ý phiên bản.** Trước khi nhánh tích hợp được chia sẻ hoặc merge, clone GitHub chỉ lấy được mã đã push. Trên máy có nhánh local, chạy `git switch fix/integration-stabilization` trước `npm ci`. Cũng có thể clone từ đường dẫn repo local với `git clone -b fix/integration-stabilization <duong-dan-repo> <thu-muc-moi>`. Sau khi merge, dùng develop hoặc commit đã được nhóm duyệt.
+Trong pgAdmin, chọn **Databases → Create → Database** và tạo cơ sở dữ liệu rỗng tên `coworking`. Nếu tên này đã được dùng, chọn tên khác và cập nhật đường dẫn kết nối cho khớp.
 
-## 2. Tạo DB và cấu hình backend
+Mở `backend/.env` và điền các giá trị theo [file mẫu](backend/.env.example).
 
-Tạo database **mới và rỗng** tên `coworking` bằng pgAdmin hoặc lệnh dưới đây. Thay USER bằng tài khoản PostgreSQL local có quyền tạo DB. Nếu tên đã tồn tại, dùng tên khác và sửa URL cho khớp.
-
-```sh
-createdb -h localhost -p 5432 -U USER coworking
-```
-
-Sao chép `backend/.env.example` thành `backend/.env` nếu chưa có. Trong PowerShell có thể dùng `if (!(Test-Path backend/.env)) { Copy-Item backend/.env.example backend/.env }`. Sửa file trên máy của bạn và giữ ngoài Git.
-
-| Biến | Cấu hình local |
+| Biến | Giá trị trên máy cá nhân |
 |---|---|
-| DATABASE_URL | `postgresql://USER:PASSWORD@localhost:5432/coworking`. Thay thông tin đăng nhập, mã hóa ký tự đặc biệt trong URL. |
-| APP_ORIGIN | `http://localhost:5173`, không có dấu / cuối. |
-| PORT / TZ | `3000` / `Asia/Ho_Chi_Minh` |
-| JWT_SECRET | Tạo ngẫu nhiên bằng lệnh bên dưới, dán kết quả vào file riêng. Không chia sẻ log hoặc ảnh có khóa. |
-| DEMO_ADMIN_PASSWORD, DEMO_STUDENT1_PASSWORD, DEMO_STUDENT2_PASSWORD | Tự đặt ba mật khẩu riêng từ 8 đến 72 ký tự cho bước tạo tài khoản demo. |
+| `DATABASE_URL` | `postgresql://USER:PASSWORD@localhost:5432/coworking`. Thay thông tin đăng nhập PostgreSQL và mã hóa các ký tự đặc biệt trong URL. |
+| `JWT_SECRET` | Khóa riêng cho phiên đăng nhập. Tạo bằng lệnh bên dưới và dán kết quả vào biến này. |
+| `APP_ORIGIN` | `http://localhost:5173`, không thêm dấu `/` ở cuối |
+| `PORT` và `TZ` | `3000` và `Asia/Ho_Chi_Minh` |
+| Ba biến `DEMO_*_PASSWORD` | Đặt ba mật khẩu riêng, mỗi mật khẩu dài 8–72 ký tự. Xem bảng tài khoản bên dưới. |
 
-```sh
+```powershell
 node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-Các biến đã đặt trong shell có thể ưu tiên hơn file. Kiểm tra đúng DB đích trước khi chạy migration. Frontend dùng proxy Vite cùng origin, không cần đưa thông tin database hoặc JWT vào frontend.
+Giữ `backend/.env` trên máy cá nhân. Khi chia sẻ cấu hình, chỉ gửi `.env.example`.
 
-## 3. Khởi tạo dữ liệu demo
+### 2. Tạo dữ liệu mẫu
 
-```sh
-npm run db:init
-npm run db:seed
-npm run db:accounts
+Kiểm tra tên database trong `DATABASE_URL` trước khi chạy. **Chỉ chạy `db:init` một lần trên database rỗng.**
+
+```powershell
+npm.cmd run db:init
+npm.cmd run db:seed
+npm.cmd run db:accounts
 ```
 
-Chạy `db:init` **một lần trên DB rỗng**. Khi đã có schema cùng phiên bản, bỏ qua bước này. Seed tài nguyên tạo 2 phòng, 2 bàn, 5 ghế, 4 tiện ích và 24 slot. Seed tài khoản dùng scrypt, tạo mới theo email, không đổi mật khẩu hoặc nâng quyền tài khoản cũ.
+Dữ liệu mẫu gồm 2 phòng, 2 bàn, 5 ghế, 4 tiện ích và 24 khung giờ. Lệnh `db:accounts` tạo tài khoản theo email và giữ nguyên mật khẩu của tài khoản đã tồn tại.
 
-| Đăng nhập | Email mặc định | Mật khẩu đã cấu hình |
+| Vai trò | Email mặc định | Mật khẩu lấy từ |
 |---|---|---|
-| ADMIN | admin@example.invalid | DEMO_ADMIN_PASSWORD |
-| STUDENT | student1@example.invalid | DEMO_STUDENT1_PASSWORD |
-| STUDENT | student2@example.invalid | DEMO_STUDENT2_PASSWORD |
+| Quản trị viên | `admin@example.invalid` | `DEMO_ADMIN_PASSWORD` |
+| Sinh viên 1 | `student1@example.invalid` | `DEMO_STUDENT1_PASSWORD` |
+| Sinh viên 2 | `student2@example.invalid` | `DEMO_STUDENT2_PASSWORD` |
 
-Có thể đặt `DEMO_ADMIN_EMAIL`, `DEMO_STUDENT1_EMAIL`, `DEMO_STUDENT2_EMAIL` trước khi seed. Xóa các biến mật khẩu demo khỏi file sau khi seed nếu không cần dùng lại. Không dùng tài khoản demo ở môi trường công khai.
+### Khởi động ứng dụng
 
-## 4. Chạy ứng dụng
+Mở hai terminal tại thư mục gốc. Giữ cả hai tiến trình chạy trong lúc sử dụng.
 
-Trong hai terminal tại thư mục gốc, chạy lần lượt `npm run dev:backend` và `npm run dev:frontend`. Mở [đăng nhập](http://localhost:5173/auth), [API health](http://localhost:3000/api/v1/health) và [DB health](http://localhost:3000/api/v1/health/db). Cả hai API phải trả HTTP 200. Trường `scope: "starter"` của health là hằng số trong OpenAPI v1.
+| Terminal | Lệnh | Địa chỉ |
+|---|---|---|
+| 1 · Backend | `npm.cmd run dev:backend` | [Kiểm tra API](http://localhost:3000/api/v1/health) · [Kiểm tra PostgreSQL](http://localhost:3000/api/v1/health/db) |
+| 2 · Frontend | `npm.cmd run dev:frontend` | [Đăng nhập hoặc đăng ký](http://localhost:5173/auth) |
 
-Dùng hai hồ sơ trình duyệt riêng cho hai vai trò. Sinh viên chọn một slot tương lai, chọn ghế và xác nhận. Ở trang quản lý đơn, admin duyệt theo mã. Sinh viên tải lại danh sách để xem CONFIRMED. Admin chỉ nhận chỗ trong 15 phút đầu từ giờ bắt đầu. Dùng E2E để thử các biên thời gian mà không cần chỉnh đồng hồ máy.
+Dùng `Ctrl+C` ở từng terminal để dừng. Dữ liệu vẫn được lưu trong PostgreSQL.
 
-## 5. Kiểm tra và xử lý lỗi
+## Thử đặt và duyệt một chỗ
 
-```sh
-npm test
-npm run build
+1. **Sinh viên** đăng nhập ở cửa sổ thường. Mở [Tìm chỗ học](http://localhost:5173/student/discovery), chọn ngày mai, phòng, khung giờ và ghế trống. Xác nhận đặt chỗ và lưu mã đơn.
+2. **Quản trị viên** đăng nhập ở cửa sổ riêng tư. Vào [Quản lý đơn](http://localhost:5173/admin/bookings), tìm mã vừa tạo và duyệt.
+3. **Sinh viên** tải lại [Đơn của tôi](http://localhost:5173/student/bookings). Đơn đã duyệt có trạng thái `CONFIRMED`. Để thử hủy, hủy trước giờ bắt đầu và kiểm tra lại ghế trống.
+4. Nếu giữ đơn, **quản trị viên** dùng mã tại [Nhận và trả chỗ](http://localhost:5173/admin/check-in-out) khi đến giờ. Để xem đơn ngày mai trên [Tổng quan](http://localhost:5173/admin/dashboard), chọn khoảng ngày bao gồm ngày mai.
+
+## Vòng đời đơn đặt chỗ
+
+Mỗi đơn giữ một ghế trong 60 phút, bắt đầu vào giờ tròn theo giờ Việt Nam. Sinh viên có thể đặt từ hôm nay đến 7 ngày tới, trước giờ bắt đầu. Mỗi sinh viên chỉ được giữ một chỗ trong cùng khung giờ.
+
+| Trạng thái | Khi nào xảy ra |
+|---|---|
+| `PENDING` | Sinh viên gửi đơn, ghế được giữ trong lúc chờ duyệt. |
+| `CONFIRMED` | Quản trị viên duyệt trước giờ bắt đầu. |
+| `IN_USE` | Quản trị viên xác nhận nhận chỗ từ giờ bắt đầu đến trước phút thứ 15. |
+| `COMPLETED` | Quản trị viên xác nhận trả chỗ hoặc hệ thống tự kết thúc đơn đang sử dụng khi hết giờ. |
+| `REJECTED` | Quản trị viên từ chối đơn chờ duyệt và ghi lý do. |
+| `CANCELLED` | Sinh viên hủy đơn hợp lệ trước giờ bắt đầu hoặc đơn bị ảnh hưởng khi xác nhận bảo trì. |
+| `EXPIRED` | Đến giờ bắt đầu mà đơn vẫn chờ duyệt. |
+| `NO_SHOW` | Đã qua 15 phút kể từ giờ bắt đầu mà đơn đã duyệt chưa được nhận chỗ. |
+
+## Kiểm thử và build
+
+```powershell
+npm.cmd test
+npm.cmd run build
 ```
 
-Không có URL test thì các nhóm cần PostgreSQL sẽ báo Skip. [Hướng dẫn kiểm thử](docs/deployment-guide.md) mô tả cách chạy đủ bốn E2E và test tranh chấp trên DB riêng. Build frontend nằm ở `frontend/dist`.
+Các ca cần PostgreSQL sẽ báo `SKIP` nếu thiếu biến kết nối. Để chạy đủ, dùng database thử nghiệm riêng có tên kết thúc bằng `_test` theo [hướng dẫn kiểm thử](docs/deployment-guide.md). Bản build frontend nằm trong `frontend/dist`.
 
-| Triệu chứng | Cách kiểm tra |
+## Lỗi thường gặp
+
+| Dấu hiệu | Cách xử lý |
 |---|---|
-| DB health 503 | Kiểm tra dịch vụ PostgreSQL, host/port, quyền và DATABASE_URL của backend. |
-| relation already exists | Dừng init, xác minh DB và schema. Dùng DB rỗng mới nếu cần thử từ đầu. |
-| Không seed được tài khoản hoặc login lỗi 500 | Kiểm tra ba biến mật khẩu, email không trùng và JWT_SECRET đủ dài. Khởi động lại backend sau khi sửa env. |
-| 403 ORIGIN_FORBIDDEN | Mở đúng localhost:5173. Với Postman, đặt Origin trùng APP_ORIGIN và bật cookie jar. |
-| 401 sau khóa, logout hoặc đổi mật khẩu | Đăng nhập lại sau khi tài khoản được mở. Phiên cũ đã bị thu hồi. |
-| 409 khi đặt/duyệt hoặc bảo trì | Tải lại danh sách, chọn ghế còn trống hoặc xem trước ảnh hưởng lần nữa. |
-| Cổng đang dùng, proxy lỗi | Kiểm tra 3000 và 5173. Nếu đổi cổng API, sửa PORT và VITE_API_ORIGIN theo frontend/.env.example. |
+| `INVALID_INPUT` khi chạy `db:accounts` | Kiểm tra cả ba mật khẩu đủ 8–72 ký tự, lưu `backend/.env` và chạy lại `db:accounts`. |
+| `relation already exists` | Dừng `db:init` và kiểm tra database đích. Nếu đã có đúng lược đồ, bỏ qua bước này. |
+| Kiểm tra PostgreSQL trả 503 | Kiểm tra dịch vụ PostgreSQL, cổng, tên database và tài khoản trong `DATABASE_URL`. |
+| `403 ORIGIN_FORBIDDEN` | Mở đúng địa chỉ trong `APP_ORIGIN`. Khởi động lại backend sau khi sửa cấu hình. |
+| Frontend không kết nối được API | Kiểm tra backend ở cổng 3000. Nếu đổi cổng, đặt `VITE_API_ORIGIN` theo [mẫu frontend](frontend/.env.example) rồi khởi động lại Vite. |
 
-## Tài liệu nhóm
+## Hồ sơ đồ án
 
-- [OpenAPI](contracts/openapi.json), [Postman](contracts/postman-collection.json), [BookingService](contracts/booking-service.md) và [quy tắc nghiệp vụ](docs/srs/business-rules.md)
-- [Phân công](docs/team-workflow.md), [truy vết](docs/traceability-matrix.md) và [thiết kế](docs/design-patterns.md)
-- [Báo cáo kiểm thử](docs/testing/test-report.md), [bug log](docs/testing/bug-log.md) và [checklist](docs/testing/regression-checklist.md)
+- [Phạm vi sản phẩm](docs/product/README.md) · [Quy tắc nghiệp vụ](docs/srs/business-rules.md) · [Truy vết yêu cầu](docs/traceability-matrix.md)
+- [Giao diện](docs/ui/README.md) · [Sơ đồ UML](docs/diagrams/) · [ERD](docs/database/erd-tv2.puml) · [Từ điển dữ liệu](docs/database/data-dictionary-tv2.md)
+- [Kiến trúc](docs/design-patterns.md) · [BookingService](contracts/booking-service.md) · [Kịch bản E2E](tests/README.md) · [Báo cáo kiểm thử](docs/testing/test-report.md)
