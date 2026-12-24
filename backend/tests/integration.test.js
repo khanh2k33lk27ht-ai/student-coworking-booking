@@ -9,6 +9,7 @@ import { startServer } from '../src/start-server.js';
 import { getPool, closePool } from '../src/config/database.js';
 import { hashPassword } from '../src/modules/accounts/password.js';
 import { validateResponseExample } from '../src/http/validation.js';
+import { runScenarios } from './helpers/booking-scenarios.js';
 
 const url = process.env.E2E_TEST_DATABASE_URL;
 const file = path => readFile(new URL('../../' + path, import.meta.url), 'utf8');
@@ -295,6 +296,11 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
     assert.equal((await put([slot])).data.slots.find(s => s.isActive).id, first.id);
     await admin('adminPatchDesk', { id: desk.id, body: { isActive: false } });
     await admin('adminCreateSeat', { body: { deskId: desk.id, code: 'S2' }, status: 400 });
+  });
+
+  await runScenarios(t, {
+    admin, a, b, date, student, other, approve, state, credentials,
+    setTime: time => clock.setTime(at(time)),
   });
 
   await t.test('TV1 profile, role and token revocation', async () => {

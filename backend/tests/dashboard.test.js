@@ -145,35 +145,54 @@ test('TC14–20 PostgreSQL migration, inactive space, time bounds and no duplica
     await db.query('CREATE SCHEMA tv8_fixture');
     await db.query('SET LOCAL search_path = tv8_fixture');
     await db.query(await readFile(new URL('../../database/migrations/001_initial.sql', import.meta.url), 'utf8'));
+    // Populate other rooms first so the fixture cannot rely on fresh identity sequences.
+    await db.query(await readFile(new URL('../../database/seeds/001_resources.sql', import.meta.url), 'utf8'));
+    async function insertId(sql, params) {
+      const { rows: [row] } = await db.query(`${sql} RETURNING id`, params);
+      return row.id;
+    }
+    async function createRoom(name, active, opensAt, closesAt) {
+      const spaceId = await insertId(`
+        INSERT INTO spaces(name,location,opens_at,closes_at,is_active)
+        VALUES ($1,'HUST',$2,$3,$4)`, [name, opensAt, closesAt, active]);
+      const deskId = await insertId('INSERT INTO desks(space_id,code) VALUES ($1,$2)', [spaceId, name]);
+      const seatId = await insertId('INSERT INTO seats(desk_id,code) VALUES ($1,$2)', [deskId, name + '1']);
+      return { spaceId, seatId };
+    }
+    const userId = await insertId(`
+      INSERT INTO users(email,password_hash,full_name) VALUES ('test@example.invalid','!','TV8')`);
+    const active = await createRoom('A', true, '08:00', '18:00');
+    const inactive = await createRoom('B', false, '00:00', '24:00');
+    const slotSql = 'INSERT INTO time_slots(space_id,start_local,end_local) VALUES ($1,$2,$3)';
+    const morning = await insertId(slotSql, [active.spaceId, '08:00', '09:00']);
+    const midnight = await insertId(slotSql, [inactive.spaceId, '00:00', '01:00']);
+    const late = await insertId(slotSql, [inactive.spaceId, '23:00', '24:00']);
     await db.query(`
-      INSERT INTO users(email,password_hash,full_name) VALUES ('test@example.invalid','!','TV8');
-      INSERT INTO spaces(name,location,opens_at,closes_at,is_active)
-        VALUES ('A','HUST','08:00','18:00',true), ('B','HUST','00:00','23:00',false);
-      INSERT INTO desks(space_id,code) VALUES (1,'A'),(2,'B');
-      INSERT INTO seats(id,desk_id,code) VALUES (1,1,'A1'),(20,2,'B1');
-      INSERT INTO time_slots(id,space_id,start_local,end_local) VALUES
-        (1,1,'08:00','09:00'), (20,2,'00:00','01:00'), (21,2,'23:00','24:00');
       INSERT INTO bookings(code,user_id,seat_id,slot_id,start_at,end_at,status)
-        SELECT code,1,seat,slot,t,t + interval '1 hour',status FROM (VALUES
-          ('before',20,21,timestamptz '2028-02-27 16:00Z','REJECTED'),
-          ('first',20,20,timestamptz '2028-02-27 17:00Z','NO_SHOW'),
-          ('middle',1,1,timestamptz '2028-02-29 01:00Z','COMPLETED'),
-          ('last',20,21,timestamptz '2028-03-01 16:00Z','COMPLETED'),
-          ('after',20,20,timestamptz '2028-03-01 17:00Z','CANCELLED')
+        SELECT code,$1,seat,slot,t,t + interval '1 hour',status FROM (VALUES
+          ('before',$2::int,$3::int,timestamptz '2028-02-27 16:00Z','REJECTED'),
+          ('first',$2,$4::int,timestamptz '2028-02-27 17:00Z','NO_SHOW'),
+          ('middle',$5::int,$6::int,timestamptz '2028-02-29 01:00Z','COMPLETED'),
+          ('last',$2,$3,timestamptz '2028-03-01 16:00Z','COMPLETED'),
+          ('after',$2,$4,timestamptz '2028-03-01 17:00Z','CANCELLED')
         ) AS v(code,seat,slot,t,status)
-    `);
+    `, [userId, inactive.seatId, late, midnight, active.seatId, morning]);
     const sql = { read: filters => readCounts(filters, db) };
     const all = await stats(range, sql);
     assert.equal(all.total, 3);
     assert.equal(all.noShowRate, 1 / 3);
     assert.deepEqual(all.daily.map(d => d.total), [1, 1, 1]);
-    assert.deepEqual(all.spaces.map(s => s.total), [1, 2]);
-    const filtered = await stats({ ...range, spaceId: '2' }, sql);
-    assert.deepEqual(filtered.spaces, [{ spaceId: 2, spaceName: 'B', total: 2 }]);
+    const inactiveStats = { spaceId: inactive.spaceId, spaceName: 'B', total: 2 };
+    assert.deepEqual(all.spaces, [
+      { spaceId: active.spaceId, spaceName: 'A', total: 1 }, inactiveStats
+    ].sort((a, b) => a.spaceId - b.spaceId));
+    const filtered = await stats({ ...range, spaceId: String(inactive.spaceId) }, sql);
+    assert.deepEqual(filtered.spaces, [inactiveStats]);
     assert.deepEqual(filtered.daily.map(d => d.total), [1, 0, 1]);
     assert.equal(filtered.noShowRate, 0.5);
-    assert.equal((await stats({ from: range.from, to: range.from, spaceId: 1 }, sql)).total, 0);
-    await assert.rejects(stats({ ...range, spaceId: '3' }, sql), { status: 404 });
+    assert.equal((await stats({ from: range.from, to: range.from, spaceId: active.spaceId }, sql)).total, 0);
+    const { rows: [missing] } = await db.query('SELECT max(id) + 1 AS id FROM spaces');
+    await assert.rejects(stats({ ...range, spaceId: String(missing.id) }, sql), { status: 404, code: 'NOT_FOUND' });
   } finally {
     try { await db.query('ROLLBACK'); } finally { await db.end(); }
   }
