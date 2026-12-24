@@ -1,11 +1,4 @@
 # TV2 — Tài nguyên / CSDL
-
-## Bản tích hợp ngày 23/12/2026
-
-Ca R1–R8 đã kiểm trên PostgreSQL. Slot giữ nguyên liên kết lịch sử theo phòng và giờ bắt đầu. Khi đổi giờ, slot cũ được tắt và giờ mới được tạo hoặc kích hoạt lại. Tra ID ghế và ID khung giờ trên trang Tài nguyên để dùng cho bảo trì.
-
-Mã tích hợp ban đầu `cc0059c`, hồi quy cuối `c907ca8`. Xem [báo cáo 51 ca](../testing/test-report.md) và [log thực thi](../testing/evidence/npm-test-c907ca8.txt). Kết quả có ngày hoặc SHA khác là lịch sử kiểm thử của nhánh module.
-
 WBS 1.2; PBI-02. Quản lý không gian, bàn ghế, tiện ích, slot.
 
 ## Phạm vi
@@ -29,7 +22,7 @@ WBS 1.2; PBI-02. Quản lý không gian, bàn ghế, tiện ích, slot.
 - `adminPatchAmenity`: PATCH `/admin/amenities/{id}`
 - `adminPutSlots`: PUT `/admin/spaces/{id}/slots`
 
-Các handler đi qua `makeRouter`, OpenAPI validation, Origin guard và role guard hiện có. Không bypass authentication. requireAuth kiểm JWT, tài khoản active và token_version.
+Các handler đi qua `makeRouter`, OpenAPI validation, Origin guard và role guard hiện có. Không bypass authentication. TV1 cần hoàn tất `requireAuth` (JWT HttpOnly + kiểm tra token_version/user active) để gọi API ADMIN thật; trong source ZIP hiện tại middleware TV1 vẫn trả `AUTH_NOT_IMPLEMENTED` (501), do đó chưa thể nghiệm thu end-to-end cho tới khi ghép nhánh TV1.
 
 ## Ràng buộc nghiệp vụ được thực thi trong handler
 - Space: tên duy nhất; giờ mở phải trước giờ đóng.
@@ -54,8 +47,8 @@ Các handler đi qua `makeRouter`, OpenAPI validation, Origin guard và role gua
 2. `npm ci`
 3. `npm run db:init`
 4. `npm run db:seed`
-5. `npm run db:accounts` với ba biến mật khẩu.
-6. Chạy backend và frontend theo [README](../../README.md), đăng nhập ADMIN và mở /admin/resources.
+5. `npm run dev:backend` và `npm run dev:frontend`
+6. Mở `/admin/resources`; đăng nhập bằng tài khoản demo do TV1 cung cấp sau khi TV1 đã tích hợp.
 
 ## Kiểm thử bắt buộc trước khi ghi Pass
 - Tạo/sửa space, desk, seat, amenity và slot; kiểm tra duplicate unique constraint.
@@ -63,9 +56,8 @@ Các handler đi qua `makeRouter`, OpenAPI validation, Origin guard và role gua
 - Vô hiệu hóa space/desk/seat có booking PENDING/CONFIRMED/IN_USE hoặc maintenance block active phải trả 409.
 - Sửa/xóa logic slot có booking/maintenance phải trả 409; dữ liệu cũ vẫn truy vấn được.
 - Không có DELETE vật lý đối với tài nguyên.
-- Request không đăng nhập phải 401; role STUDENT phải 403; role ADMIN thành công khi phiên còn hiệu lực.
+- Request không đăng nhập phải 401; role STUDENT phải 403; role ADMIN thành công sau khi TV1 auth hoàn tất.
 - Chạy `npm test`, `npm run build`, migration/seed trên database rỗng; lưu kết quả và evidence SHA thật.
 
 ## Trạng thái bàn giao
-
-12 operation có phản hồi thành công đúng schema. Xem ca R1–R8 và nhóm TV2 trong integration.test.js.
+Implementation được thêm vào source TV2. Chưa ghi kết quả Pass/Actual hoặc evidence SHA vì chưa chạy với PostgreSQL + auth TV1 tích hợp. Cần review cùng TV4/TV7 về lock/booking/maintenance và TV1 về session auth trước merge.

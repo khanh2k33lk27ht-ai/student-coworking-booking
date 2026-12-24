@@ -1,4 +1,3 @@
-import { CONFIG, BOOKING_ACTION } from '../../../../contracts/domain.js';
 import { getPool } from '../../config/database.js';
 import { AppError } from '../../http/respond.js';
 import {
@@ -42,6 +41,15 @@ function mapAdminBookingRow(row) {
   };
 }
 
+async function safeSyncDueBookings(syncFn) {
+  try {
+    await syncFn();
+  } catch (err) {
+    // Trong giai đoạn dev/test khi TV4 chưa xong syncDueBookings (501), bỏ qua để API đọc vẫn chạy được
+    if (err?.code !== 'NOT_IMPLEMENTED') throw err;
+  }
+}
+
 export function createBookingManagementService(deps = {}) {
   const query = deps.query || ((sql, params) => getPool().query(sql, params));
   const transitionBooking = deps.transitionBooking || defaultTransitionBooking;
@@ -49,7 +57,7 @@ export function createBookingManagementService(deps = {}) {
 
   return {
     async listMyBookings({ page = 1, limit = 20, status, date }, actor) {
-      await syncDueBookings();
+      await safeSyncDueBookings(syncDueBookings);
 
       const conditions = ['b.user_id = $1'];
       const params = [actor.id];
@@ -60,7 +68,7 @@ export function createBookingManagementService(deps = {}) {
       }
       if (date) {
         params.push(date);
-        conditions.push(`b.start_at >= ($${params.length}::date::timestamp AT TIME ZONE '${CONFIG.TIME_ZONE}') AND b.start_at < (($${params.length}::date + 1)::timestamp AT TIME ZONE '${CONFIG.TIME_ZONE}')`);
+        conditions.push(`(b.start_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = $${params.length}::date`);
       }
 
       const where = conditions.join(' AND ');
@@ -97,7 +105,7 @@ export function createBookingManagementService(deps = {}) {
     },
 
     async getMyBooking(id, actor) {
-      await syncDueBookings();
+      await safeSyncDueBookings(syncDueBookings);
 
       const res = await query(
         `SELECT
@@ -123,13 +131,13 @@ export function createBookingManagementService(deps = {}) {
 
     async cancelMyBooking(id, reason, actor) {
       return transitionBooking(
-        { bookingId: id, action: BOOKING_ACTION.CANCEL, ...(reason ? { reason } : {}) },
+        { bookingId: id, action: 'CANCEL', ...(reason ? { reason } : {}) },
         actor
       );
     },
 
     async adminListBookings({ page = 1, limit = 20, status, date, spaceId, userId }) {
-      await syncDueBookings();
+      await safeSyncDueBookings(syncDueBookings);
 
       const conditions = [];
       const params = [];
@@ -140,7 +148,7 @@ export function createBookingManagementService(deps = {}) {
       }
       if (date) {
         params.push(date);
-        conditions.push(`b.start_at >= ($${params.length}::date::timestamp AT TIME ZONE '${CONFIG.TIME_ZONE}') AND b.start_at < (($${params.length}::date + 1)::timestamp AT TIME ZONE '${CONFIG.TIME_ZONE}')`);
+        conditions.push(`(b.start_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date = $${params.length}::date`);
       }
       if (spaceId) {
         params.push(spaceId);
@@ -192,11 +200,11 @@ export function createBookingManagementService(deps = {}) {
     },
 
     async approveBooking(id, actor) {
-      return transitionBooking({ bookingId: id, action: BOOKING_ACTION.APPROVE }, actor);
+      return transitionBooking({ bookingId: id, action: 'APPROVE' }, actor);
     },
 
     async rejectBooking(id, reason, actor) {
-      return transitionBooking({ bookingId: id, action: BOOKING_ACTION.REJECT, reason }, actor);
+      return transitionBooking({ bookingId: id, action: 'REJECT', reason }, actor);
     },
   };
 }

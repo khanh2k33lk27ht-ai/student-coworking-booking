@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { request } from '../../services/api.js';
 import { VIOLATION_STATUS_LABEL, describeError, formatDateTime } from './format.js';
 
@@ -10,47 +10,35 @@ export default function AdminViolations() {
   const [page, setPage] = useState(1);
   const [data, setData] = useState({ items: [], total: 0 });
   const [loading, setLoading] = useState(true);
-  const [actionError, setActionError] = useState('');
   const [error, setError] = useState('');
   const [notes, setNotes] = useState({});
   const [busyId, setBusyId] = useState(null);
 
-  const [revision, setRevision] = useState(0);
-  const load = () => setRevision(n => n + 1);
-  useEffect(() => {
-    const controller = new AbortController();
-    setError('');
-    const { signal } = controller;
-    async function fetchList() {
-      setLoading(true);
-      try {
-        const query = { page, limit: LIMIT, ...(status ? { status } : {}) };
-        const { data: items, meta } = await request('listViolations', { query, signal });
-        if (signal.aborted) return;
-        if (page > 1 && !items.length) { setPage(Math.max(1, Math.ceil(meta.total / LIMIT))); return; }
-        setData({ items, total: meta.total });
-      } catch (e) {
-        if (signal.aborted) return;
-        setError(describeError(e)); setData({ items: [], total: 0 });
-      } finally {
-        if (!signal.aborted) setLoading(false);
-      }
+  const load = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const query = { page, limit: LIMIT, ...(status ? { status } : {}) };
+      const { data: items, meta } = await request('listViolations', { query });
+      setData({ items, total: meta.total });
+    } catch (e) {
+      setError(describeError(e)); setData({ items: [], total: 0 });
+    } finally {
+      setLoading(false);
     }
-    void fetchList();
-    return () => controller.abort();
-  }, [page, status, revision]);
+  }, [page, status]);
+  useEffect(() => { void load(); }, [load]);
 
   async function resolve(id) {
     const resolutionNote = (notes[id] || '').trim();
-    if (busyId || !resolutionNote) return;
-    setBusyId(id); setActionError('');
+    if (!resolutionNote) return;
+    setBusyId(id); setError('');
     try {
       await request('resolveViolation', { path: { id }, body: { resolutionNote } });
       setNotes((n) => ({ ...n, [id]: '' }));
-      load();
+      await load();
     } catch (e) {
-      setActionError(describeError(e, 'Không tìm thấy báo cáo vi phạm.'));
-      if (e.status === 409) load();
+      setError(describeError(e, 'Không tìm thấy báo cáo vi phạm.'));
+      if (e.status === 409) await load();
     } finally {
       setBusyId(null);
     }
@@ -60,19 +48,19 @@ export default function AdminViolations() {
   return (
     <main className="module-page ops">
       <div>
+        <p className="owner">Phụ trách: TV7</p>
         <h1>Xử lý vi phạm</h1>
         <p>Báo cáo do sinh viên gửi. Xử lý bằng ghi chú; hệ thống không tự phạt sinh viên.</p>
       </div>
       <div className="toolbar">
         <label htmlFor="v-status">Trạng thái</label>
-        <select id="v-status" value={status} onChange={(e) => { setActionError(''); setStatus(e.target.value); setPage(1); }}>
+        <select id="v-status" value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}>
           <option value="OPEN">Chưa xử lý</option>
           <option value="RESOLVED">Đã xử lý</option>
           <option value="">Tất cả</option>
         </select>
-        <button type="button" className="secondary" onClick={() => { setActionError(''); load(); }} disabled={loading}>Tải lại</button>
+        <button type="button" className="secondary" onClick={() => void load()} disabled={loading}>Tải lại</button>
       </div>
-      {actionError && <div className="alert error" role="alert">{actionError}</div>}
       {error && <div className="alert error" role="alert">{error}</div>}
       <div className="card table-wrap">
         <table>
@@ -91,7 +79,7 @@ export default function AdminViolations() {
                     <div className="inline-form">
                       <input aria-label={'Ghi chú xử lý #' + v.id} maxLength={500} value={notes[v.id] || ''} placeholder="Ghi chú xử lý"
                         onChange={(e) => setNotes((n) => ({ ...n, [v.id]: e.target.value }))} disabled={busyId === v.id} />
-                      <button type="button" onClick={() => void resolve(v.id)} disabled={!!busyId || !(notes[v.id] || '').trim()}>
+                      <button type="button" onClick={() => void resolve(v.id)} disabled={busyId === v.id || !(notes[v.id] || '').trim()}>
                         {busyId === v.id ? 'Đang lưu…' : 'Đã xử lý'}
                       </button>
                     </div>

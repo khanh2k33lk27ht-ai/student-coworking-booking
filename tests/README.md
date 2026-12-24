@@ -1,7 +1,7 @@
 # Kiểm thử liên module / E2E
-Chạy `npm test` hoặc `node --test backend/tests/integration.test.js` với [biến QA](../docs/deployment-guide.md). Xem [kết quả](../docs/testing/test-report.md). Các bước đi qua Express, cookie thật và PostgreSQL.
+TV6 điều phối, mọi TV đóng góp. Test smoke backend ở `backend/tests/`. Bốn kịch bản dưới đây chạy trên **bản tích hợp** với PostgreSQL thật (xem [test-plan](../docs/testing/test-plan.md)). Chỉ ghi kết quả thật vào `docs/testing/test-report.md`; script E2E tự động được đưa vào thư mục này khi API đã triển khai. Trạng thái hiện tại: **Not run** (TV1/TV2/TV4 chưa bàn giao nền).
 
-Suite tự migrate và seed tài nguyên trong schema tạm. Tạo admin với scrypt, đăng ký hai sinh viên qua HTTP. Clock Date và setInterval chỉ được điều khiển trong tiến trình test.
+Dữ liệu chung: DB vừa `db:init` + `db:seed`; 1 ADMIN, 2 STUDENT (SV-A, SV-B); thời gian kiểm soát bằng clock injection khi cần mốc `start`, `start+15 phút`, `end`.
 
 ## E2E-01 — Luồng chính: đăng ký → tìm → đặt → duyệt → check-in/out
 | Bước | Thao tác (operationId) | Kết quả mong đợi |
@@ -43,20 +43,3 @@ Suite tự migrate và seed tài nguyên trong schema tạm. Tạo admin với s
 | 5 | SV `createViolation` cho đơn của mình; cho đơn người khác | 201; lỗi quyền/không tìm thấy |
 | 6 | ADMIN `listViolations`, `resolveViolation` có ghi chú | OPEN → RESOLVED |
 | 7 | ADMIN `getStats` (cùng khoảng ngày) | Tổng đơn, theo trạng thái, `noShowRate` khớp dữ liệu; mẫu số 0 → `null`; STUDENT bị 403 |
-
-## 21 ca hồi quy bổ sung
-
-[Bộ kiểm thử tích hợp](../backend/tests/integration.test.js) gọi [các tình huống bổ sung](../backend/tests/helpers/booking-scenarios.js) qua HTTP với hai phiên sinh viên và một phiên quản trị. UC10 chạy hai lần cho hai ngày ngoài khoảng cho phép. Cần đặt `E2E_TEST_DATABASE_URL` trỏ tới cơ sở dữ liệu riêng có hậu tố `_test`.
-
-| Ca | Tình huống và kết quả mong đợi |
-|---|---|
-| UC05–06 | Từ chối email trùng sau khi chuẩn hóa. Tên chỉ gồm khoảng trắng không thay đổi hồ sơ. |
-| UC07–08 | Tìm đúng ký tự `%` và `_`. Từ chối ghép ghế với khung giờ của phòng khác khi tra cứu, đặt và bảo trì. |
-| UC09–10 | Cho đặt vào ngày thứ 7 theo giờ Việt Nam. Từ chối ngày hôm qua và ngày thứ 8. |
-| UC11–12 | Chặn đặt cùng giờ ở hai phòng. Cho đặt hai giờ liền kề, trả đúng trang và lọc đúng chủ đơn. |
-| UC13–14 | Hủy đơn được duyệt giải phóng ghế và giữ lịch sử. Khi duyệt và từ chối đồng thời, chỉ một thao tác thành công. |
-| UC15–16 | Bản xem trước cũ không thể hủy đơn mới. Bảo trì chỉ chặn đúng giờ và không thể tạo trùng. |
-| UC17–18 | Hai lần xử lý cùng báo cáo chỉ lưu một ghi chú. Hai lần gửi cùng yêu cầu đặt chỉ tạo một đơn. |
-| UC19–20 | Lịch gốc còn nguyên sau khi cập nhật sai. Mở lại phòng khôi phục đúng ghế cũ. |
-| UC21–22 | Phòng kín chỗ hiện lại khi hủy. Lịch bảo trì chặn thao tác xóa khung giờ hoặc đổi giờ mở cửa. |
-| UC23–24 | Đúng giờ bắt đầu, sinh viên không hủy được nhưng có thể nhận chỗ. Trả chỗ đồng thời chỉ ghi nhận một lần. |

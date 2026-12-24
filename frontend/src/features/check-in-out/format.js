@@ -24,9 +24,7 @@ const STATE_HINT = {
 /** Chuyển lỗi API (status/code theo contract) thành thông báo cho admin. */
 export function describeError(error, operationId) {
   switch (error?.status) {
-    case 400:
-      if (error.code === 'INVALID_TIME') return 'Chưa đến giờ sử dụng chỗ học. ' + (STATE_HINT[operationId] || '');
-      return 'Mã không hợp lệ. Mã có dạng BK- và 10 ký tự chữ in hoa hoặc số.';
+    case 400: return 'Mã không hợp lệ. Mã có dạng BK- và 10 ký tự chữ in hoa hoặc số.';
     case 401: return 'Phiên đăng nhập đã hết hạn hoặc tài khoản bị khóa. Hãy đăng nhập lại.';
     case 403: return 'Bạn không có quyền thực hiện thao tác này (cần tài khoản quản trị).';
     case 404: return 'Không tìm thấy đơn đặt chỗ với mã này.';

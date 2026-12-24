@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { request } from '../../services/api.js';
 import './resources.css';
 
@@ -10,44 +10,14 @@ export default function ResourcesPage(){
  const [tab,setTab]=useState('spaces'),[spaces,setSpaces]=useState([]),[amenities,setAmenities]=useState([]),[detail,setDetail]=useState(null);
  const [selected,setSelected]=useState(null),[loading,setLoading]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [form,setForm]=useState(null),[search,setSearch]=useState('');
- const [saving,setSaving]=useState(false);
- const [revision,setRevision]=useState(0);
- useEffect(()=>{
-  const controller=new AbortController();
-  const {signal}=controller;
-  async function listAll(operation){
-   const items=[];
-   for(let page=1; ;page++){
-    const {data,meta}=await request(operation,{query:{page,limit:100},signal});
-    items.push(...data);
-    if(!data.length || items.length>=meta.total)return items;
-   }
-  }
-  setLoading(true);
-  Promise.all([listAll('adminListSpaces'),listAll('adminListAmenities')])
-   .then(([rooms,extras])=>{if(!signal.aborted){setSpaces(rooms);setAmenities(extras);}})
-   .catch(e=>{if(!signal.aborted)setError(message(e));})
-   .finally(()=>{if(!signal.aborted)setLoading(false);});
-  return ()=>controller.abort();
- },[revision]);
- useEffect(()=>{
-  setDetail(null);
-  if(!selected)return;
-  const controller=new AbortController();
-  const {signal}=controller;
-  request('adminGetResources',{path:{id:selected},signal})
-   .then(({data})=>{if(!signal.aborted)setDetail(data);})
-   .catch(e=>{if(!signal.aborted)setError(message(e));});
-  return ()=>controller.abort();
- },[selected,revision]);
+ const loadSpaces=useCallback(async()=>{const r=await request('adminListSpaces',{query:{page:1,limit:100}});setSpaces(r.data);},[]);
+ const loadAmenities=useCallback(async()=>{const r=await request('adminListAmenities',{query:{page:1,limit:100}});setAmenities(r.data);},[]);
+ const loadDetail=useCallback(async(id)=>{if(!id){setDetail(null);return;}const r=await request('adminGetResources',{path:{id}});setDetail(r.data);},[]);
+ const refresh=useCallback(async()=>{setError('');setLoading(true);try{await Promise.all([loadSpaces(),loadAmenities()]);}catch(e){setError(message(e));}finally{setLoading(false);}},[loadSpaces,loadAmenities]);
+ useEffect(()=>{refresh();},[refresh]);
+ useEffect(()=>{if(selected)loadDetail(selected).catch(e=>setError(message(e)));},[selected,loadDetail]);
  const activeSpaces=useMemo(()=>spaces.filter(s=>!search||`${s.name} ${s.location}`.toLowerCase().includes(search.toLowerCase())),[spaces,search]);
- const run=async(fn,success)=>{
-  if(saving)return;
-  setSaving(true);setError('');setNotice('');
-  try{await fn();setNotice(success);setRevision(n=>n+1);}
-  catch(e){setError(message(e));}
-  finally{setSaving(false);}
- };
+ const run=async(fn,success)=>{setError('');setNotice('');try{await fn();setNotice(success);await refresh();if(selected)await loadDetail(selected);}catch(e){setError(message(e));}};
  const openCreateSpace=()=>setForm({kind:'space',name:'',location:'',description:'',rules:'',opensAt:'08:00',closesAt:'18:00'});
  const saveSpace=()=>run(async()=>{const body={...form,amenityIds:form.amenityIds||[]};delete body.kind;delete body.id;await request('adminCreateSpace',{body});setForm(null);},'Đã tạo không gian.');
  const editSpace=(s)=>setForm({kind:'editSpace',id:s.id,name:s.name,location:s.location,description:s.description||'',rules:s.rules||'',opensAt:s.opensAt,closesAt:s.closesAt,amenityIds:s.amenities.map(a=>a.id)});
@@ -72,8 +42,8 @@ export default function ResourcesPage(){
  const [newSlotStart,setNewSlotStart]=useState('');const [newSlotEnd,setNewSlotEnd]=useState('');
  const saveSlots=()=>run(async()=>{const slots=[...detail.slots.map(s=>({id:s.id,startLocal:s.startLocal,endLocal:s.endLocal,isActive:s.isActive})),...(newSlotStart&&newSlotEnd?[{startLocal:newSlotStart,endLocal:newSlotEnd,isActive:true}]:[])];await request('adminPutSlots',{path:{id:selected},body:{slots}});setNewSlotStart('');setNewSlotEnd('');},'Đã lưu khung giờ.');
  const updateSlot=(id,isActive)=>setDetail(d=>({...d,slots:d.slots.map(s=>s.id===id?{...s,isActive}:s)}));
- return <main className="resources-page"><fieldset className="resource-controls" disabled={saving} aria-busy={saving}>
-  <div className="resource-heading"><div><h1>Quản lý tài nguyên</h1><p>Quản lý không gian, bàn ghế, tiện ích và khung giờ sử dụng.</p></div><button className="resource-primary" onClick={()=>tab==='spaces'?openCreateSpace():tab==='amenities'?createAmenity():tab==='desks'?createDesk():null} disabled={tab==='slots'||(tab==='desks'&&!selected)}>＋ Thêm {tab==='spaces'?'không gian':tab==='amenities'?'tiện ích':'bàn'}</button></div>
+ return <main className="resources-page">
+  <div className="resource-heading"><div><p className="owner">Phụ trách: TV2 · Tài nguyên / CSDL</p><h1>Quản lý tài nguyên</h1><p>Quản lý không gian, bàn ghế, tiện ích và khung giờ sử dụng.</p></div><button className="resource-primary" onClick={()=>tab==='spaces'?openCreateSpace():tab==='amenities'?createAmenity():tab==='desks'?createDesk():null} disabled={tab==='slots'||(tab==='desks'&&!selected)}>＋ Thêm {tab==='spaces'?'không gian':tab==='amenities'?'tiện ích':'bàn'}</button></div>
   <div className="resource-tabs">{tabs.map(([id,label])=><button key={id} className={tab===id?'active':''} onClick={()=>{setTab(id);setForm(null);}}>{label}</button>)}</div>
   {error&&<div className="resource-alert error" role="alert">{error}</div>}{notice&&<div className="resource-alert success" role="status">{notice}</div>}
   {loading&&<p className="resource-muted">Đang tải dữ liệu…</p>}
@@ -81,11 +51,12 @@ export default function ResourcesPage(){
    {['space','editSpace'].includes(form.kind)&&<div className="resource-form"><Field label="Tên không gian" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/><Field label="Địa điểm" value={form.location} onChange={e=>setForm({...form,location:e.target.value})}/><Field label="Giờ mở cửa" type="time" value={form.opensAt} onChange={e=>setForm({...form,opensAt:e.target.value})}/><Field label="Giờ đóng cửa" type="time" value={form.closesAt} onChange={e=>setForm({...form,closesAt:e.target.value})}/><Field label="Mô tả" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/><Field label="Nội quy" value={form.rules} onChange={e=>setForm({...form,rules:e.target.value})}/><div className="resource-field"><span>Tiện ích</span><div className="resource-checks">{amenities.filter(a=>a.isActive).map(a=><label key={a.id}><input type="checkbox" checked={(form.amenityIds||[]).includes(a.id)} onChange={e=>setForm({...form,amenityIds:e.target.checked?[...(form.amenityIds||[]),a.id]:(form.amenityIds||[]).filter(x=>x!==a.id)})}/>{a.name}</label>)}</div></div><button className="resource-primary" onClick={form.kind==='space'?saveSpace:saveSpaceEdit}>Lưu không gian</button></div>}
    {['amenity','editAmenity'].includes(form.kind)&&<div className="resource-form"><Field label="Tên tiện ích" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/><button className="resource-primary" onClick={form.kind==='amenity'?saveAmenity:saveAmenityEdit}>Lưu tiện ích</button></div>}
    {['desk','editDesk','editSeat','seat'].includes(form.kind)&&<div className="resource-form"><Field label={form.kind.includes('Seat')||form.kind==='seat'?'Mã ghế':'Mã bàn'} value={form.code} onChange={e=>setForm({...form,code:e.target.value})}/><button className="resource-primary" onClick={form.kind==='desk'?saveDesk:form.kind==='editDesk'?saveDeskEdit:form.kind==='editSeat'?saveSeatEdit:saveSeat}>Lưu</button></div>}
+   {form.kind==='seat'&&<div className="resource-form"><Field label="Mã ghế" value={form.code} onChange={e=>setForm({...form,code:e.target.value})}/><button className="resource-primary" onClick={saveSeat}>Lưu ghế</button></div>}
   </section>}
-  {tab==='spaces'&&<section className="resource-card"><div className="resource-toolbar"><h2>Danh sách không gian</h2><input aria-label="Tìm không gian" placeholder="Tìm theo tên hoặc địa điểm…" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="resource-table-wrap"><table><thead><tr><th>Không gian</th><th>Địa điểm</th><th>Giờ mở cửa</th><th>Trạng thái</th><th>Tiện ích</th><th>Thao tác</th></tr></thead><tbody>{!loading && !activeSpaces.length && <tr><td colSpan={6}>Không tìm thấy không gian.</td></tr>}{activeSpaces.map(s=><tr key={s.id} className={selected===s.id?'selected':''}><td><button className="resource-link" onClick={()=>{setSelected(s.id);setTab('desks');setForm(null);}}>{s.name}</button></td><td>{s.location}</td><td>{s.opensAt} – {s.closesAt}</td><td><Status active={s.isActive}/></td><td>{s.amenities.map(a=>a.name).join(', ')||'—'}</td><td><button className="resource-small" onClick={()=>editSpace(s)}>Chỉnh sửa</button> <button className="resource-small" onClick={()=>toggleSpace(s)}>{s.isActive?'Vô hiệu hóa':'Kích hoạt'}</button></td></tr>)}</tbody></table></div></section>}
-  {tab==='desks'&&<><section className="resource-card"><div className="resource-toolbar"><h2>Bàn và ghế</h2><select aria-label="Chọn không gian" value={selected||''} onChange={e=>{setSelected(Number(e.target.value)||null);setForm(null);setNewSlotStart('');setNewSlotEnd('');}}><option value="">Chọn không gian…</option>{spaces.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>{detail?<div className="resource-table-wrap"><table><thead><tr><th>Bàn</th><th>Trạng thái</th><th>Số ghế</th><th>Thao tác</th></tr></thead><tbody>{detail.desks.map(d=><tr key={d.id}><td>{d.code}</td><td><Status active={d.isActive}/></td><td>{detail.seats.filter(s=>s.deskId===d.id).length}</td><td><button className="resource-small" onClick={()=>editDesk(d)}>Sửa</button> <button className="resource-small" onClick={()=>toggleDesk(d)}>{d.isActive?'Vô hiệu hóa':'Kích hoạt'}</button> <button className="resource-small" onClick={()=>createSeat(d.id)}>＋ Ghế</button></td></tr>)}</tbody></table><h3>Danh sách ghế</h3><table><thead><tr><th>Mã ghế</th><th>Bàn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{detail.seats.map(s=><tr key={s.id}><td>{s.code} <small>#{s.id}</small></td><td>{detail.desks.find(d=>d.id===s.deskId)?.code}</td><td><Status active={s.isActive}/></td><td><button className="resource-small" onClick={()=>editSeat(s)}>Sửa</button> <button className="resource-small" onClick={()=>toggleSeat(s)}>{s.isActive?'Vô hiệu hóa':'Kích hoạt'}</button></td></tr>)}</tbody></table></div>:<p className="resource-muted">Chọn một không gian để xem bàn và ghế.</p>}</section></>}
+  {tab==='spaces'&&<section className="resource-card"><div className="resource-toolbar"><h2>Danh sách không gian</h2><input aria-label="Tìm không gian" placeholder="Tìm theo tên hoặc địa điểm…" value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="resource-table-wrap"><table><thead><tr><th>Không gian</th><th>Địa điểm</th><th>Giờ mở cửa</th><th>Trạng thái</th><th>Tiện ích</th><th>Thao tác</th></tr></thead><tbody>{activeSpaces.map(s=><tr key={s.id} className={selected===s.id?'selected':''}><td><button className="resource-link" onClick={()=>setSelected(s.id)}>{s.name}</button></td><td>{s.location}</td><td>{s.opensAt} – {s.closesAt}</td><td><Status active={s.isActive}/></td><td>{s.amenities.map(a=>a.name).join(', ')||'—'}</td><td><button className="resource-small" onClick={()=>editSpace(s)}>Chỉnh sửa</button> <button className="resource-small" onClick={()=>toggleSpace(s)}>{s.isActive?'Vô hiệu hóa':'Kích hoạt'}</button></td></tr>)}</tbody></table></div></section>}
+  {tab==='desks'&&<><section className="resource-card"><div className="resource-toolbar"><h2>Bàn và ghế</h2><select aria-label="Chọn không gian" value={selected||''} onChange={e=>setSelected(Number(e.target.value)||null)}><option value="">Chọn không gian…</option>{spaces.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>{detail?<div className="resource-table-wrap"><table><thead><tr><th>Bàn</th><th>Trạng thái</th><th>Số ghế</th><th>Thao tác</th></tr></thead><tbody>{detail.desks.map(d=><tr key={d.id}><td>{d.code}</td><td><Status active={d.isActive}/></td><td>{detail.seats.filter(s=>s.deskId===d.id).length}</td><td><button className="resource-small" onClick={()=>editDesk(d)}>Sửa</button> <button className="resource-small" onClick={()=>toggleDesk(d)}>{d.isActive?'Vô hiệu hóa':'Kích hoạt'}</button> <button className="resource-small" onClick={()=>createSeat(d.id)}>＋ Ghế</button></td></tr>)}</tbody></table><h3>Danh sách ghế</h3><table><thead><tr><th>Mã ghế</th><th>Bàn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{detail.seats.map(s=><tr key={s.id}><td>{s.code}</td><td>{detail.desks.find(d=>d.id===s.deskId)?.code}</td><td><Status active={s.isActive}/></td><td><button className="resource-small" onClick={()=>editSeat(s)}>Sửa</button> <button className="resource-small" onClick={()=>toggleSeat(s)}>{s.isActive?'Vô hiệu hóa':'Kích hoạt'}</button></td></tr>)}</tbody></table></div>:<p className="resource-muted">Chọn một không gian để xem bàn và ghế.</p>}</section></>}
   {tab==='amenities'&&<section className="resource-card"><h2>Danh mục tiện ích</h2><div className="resource-table-wrap"><table><thead><tr><th>Tên tiện ích</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{amenities.map(a=><tr key={a.id}><td>{a.name}</td><td><Status active={a.isActive}/></td><td><button className="resource-small" onClick={()=>editAmenity(a)}>Sửa</button> <button className="resource-small" onClick={()=>toggleAmenity(a)}>{a.isActive?'Vô hiệu hóa':'Kích hoạt'}</button></td></tr>)}</tbody></table></div></section>}
-  {tab==='slots'&&<section className="resource-card"><div className="resource-toolbar"><h2>Khung giờ sử dụng</h2><select aria-label="Chọn không gian" value={selected||''} onChange={e=>{setSelected(Number(e.target.value)||null);setForm(null);setNewSlotStart('');setNewSlotEnd('');}}><option value="">Chọn không gian…</option>{spaces.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>{detail?<><p className="resource-muted">Mỗi khung giờ dài đúng 60 phút, bắt đầu vào giờ tròn. Khung giờ đã có đặt chỗ/bảo trì không thể thay đổi.</p><div className="resource-slot-grid">{detail.slots.map(s=><label className="resource-slot" key={s.id}><input type="checkbox" checked={s.isActive} onChange={e=>updateSlot(s.id,e.target.checked)}/><span>{s.startLocal} – {s.endLocal} <small>#{s.id}</small></span><Status active={s.isActive}/></label>)}</div><div className="resource-form resource-new-slot"><Field label="Giờ bắt đầu" type="time" value={newSlotStart} onChange={e=>{setNewSlotStart(e.target.value);setNewSlotEnd(e.target.value?`${String((Number(e.target.value.slice(0,2))+1)%24).padStart(2,'0')}:${e.target.value.slice(3)}`:'');}}/><Field label="Giờ kết thúc" type="time" value={newSlotEnd} onChange={e=>setNewSlotEnd(e.target.value)}/></div><button className="resource-primary" onClick={saveSlots}>Lưu khung giờ</button></>:<p className="resource-muted">Chọn không gian để quản lý khung giờ.</p>}</section>}
+  {tab==='slots'&&<section className="resource-card"><div className="resource-toolbar"><h2>Khung giờ sử dụng</h2><select aria-label="Chọn không gian" value={selected||''} onChange={e=>setSelected(Number(e.target.value)||null)}><option value="">Chọn không gian…</option>{spaces.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div>{detail?<><p className="resource-muted">Mỗi khung giờ dài đúng 60 phút, bắt đầu vào giờ tròn. Khung giờ đã có đặt chỗ/bảo trì không thể thay đổi.</p><div className="resource-slot-grid">{detail.slots.map(s=><label className="resource-slot" key={s.id}><input type="checkbox" checked={s.isActive} onChange={e=>updateSlot(s.id,e.target.checked)}/><span>{s.startLocal} – {s.endLocal}</span><Status active={s.isActive}/></label>)}</div><div className="resource-form resource-new-slot"><Field label="Giờ bắt đầu" type="time" value={newSlotStart} onChange={e=>{setNewSlotStart(e.target.value);setNewSlotEnd(e.target.value?`${String((Number(e.target.value.slice(0,2))+1)%24).padStart(2,'0')}:${e.target.value.slice(3)}`:'');}}/><Field label="Giờ kết thúc" type="time" value={newSlotEnd} onChange={e=>setNewSlotEnd(e.target.value)}/></div><button className="resource-primary" onClick={saveSlots}>Lưu khung giờ</button></>:<p className="resource-muted">Chọn không gian để quản lý khung giờ.</p>}</section>}
   <p className="resource-footnote">Vô hiệu hóa chỉ ngừng sử dụng tài nguyên; dữ liệu và lịch sử đặt chỗ không bị xóa. Các thay đổi bị từ chối nếu ảnh hưởng đặt chỗ hoặc bảo trì đang hoạt động.</p>
- </fieldset></main>;
+ </main>;
 }

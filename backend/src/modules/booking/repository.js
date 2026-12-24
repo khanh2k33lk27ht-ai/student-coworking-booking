@@ -92,12 +92,3 @@ export async function dueCandidates(db, now) {
     ORDER BY id`, [S.PENDING, S.CONFIRMED, S.IN_USE, now, new Date(+now - graceMs)]);
   return rows;
 }
-export async function saveSeatRelocation(tx, row, { newSeatId, now }) {
-  const { rows } = await tx.query(
-    `UPDATE bookings SET seat_id=$2, version=version+1, updated_at=$3
-     WHERE id=$1 RETURNING id`,
-    [row.id, newSeatId, now]
-  );
-  if (!rows.length) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy đơn đặt chỗ.');
-  return toBooking(await findBooking(tx, { bookingId: row.id }));
-}

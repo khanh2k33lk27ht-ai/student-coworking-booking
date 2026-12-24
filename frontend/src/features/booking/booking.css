@@ -1,4 +1,4 @@
-.booking-page { width: 100%; max-width: 720px; margin-inline: auto; }
+.booking-page { max-width: 720px; margin-inline: auto; }
 .booking-panel {
   padding: clamp(18px, 4vw, 36px);
   background: #fff;
@@ -19,6 +19,8 @@
 }
 .booking-summary dt { color: #52647b; font-size: 14px; margin-bottom: 5px; }
 .booking-summary dd { margin: 0; font-weight: 650; color: #16253a; }
+.booking-ticket { display: grid; gap: 4px; padding: 20px; margin-top: 20px; background: #e9f6f2; color: #075c49; border-radius: 10px; }
+.booking-ticket strong { font: bold clamp(18px, 4vw, 26px) monospace; letter-spacing: .04em; }
 .booking-panel .booking-error { background: #fff2eb; color: #8c3210; padding: 12px 16px; border-radius: 8px; }
 .booking-actions { display: flex; align-items: center; gap: 14px 22px; flex-wrap: wrap; }
 .booking-actions a:not(.booking-primary) { color: #1e4fa5; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }

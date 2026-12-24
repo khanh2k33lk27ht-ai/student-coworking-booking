@@ -16,7 +16,6 @@
     "test": "npm run test -w backend",
     "db:init": "npm run db:init -w backend",
     "db:seed": "npm run db:seed -w backend",
-    "db:accounts": "npm run db:accounts -w backend",
     "contract:generate": "node contracts/generate-routes.mjs"
   },
   "type": "module"

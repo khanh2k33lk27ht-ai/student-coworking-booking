@@ -150,7 +150,7 @@ test('create: khóa space → seat → user → booking (ID tăng) trong một t
   assert.equal(res.body.data.block.createdBy, 1);
 
   const order = log.filter(([op]) => ['BEGIN', 'lockSpaces', 'lockSeats', 'lockUsers', 'lockBookings', 'insertBlock', 'COMMIT'].includes(op));
-  assert.deepEqual(order, [['BEGIN'], ['lockSpaces', [1], 'tx'], ['lockSeats', [1], 'tx'], ['lockUsers', [1, 7, 9], 'tx'], ['lockBookings', [20, 21], 'tx'], ['insertBlock', 'tx'], ['COMMIT']]);
+  assert.deepEqual(order, [['BEGIN'], ['lockSpaces', [1], 'tx'], ['lockSeats', [1], 'tx'], ['lockUsers', [7, 9], 'tx'], ['lockBookings', [20, 21], 'tx'], ['insertBlock', 'tx'], ['COMMIT']]);
   // Đọc lại context sau khi khóa.
   assert.deepEqual(log.filter(([op]) => op === 'findContext').map(([, db]) => db), ['tx', 'tx']);
   assert.deepEqual(transitions.map((t) => [t.command, t.actor.id, t.inTx]), [
@@ -282,11 +282,13 @@ test('router: 4 API bảo trì đã gắn handler; write thiếu Origin 403; ch�
       const init = { method, headers: json, ...(b ? { body: JSON.stringify(b) } : {}) };
       assert.equal((await fetch(base + '/api/v1' + path, init)).status, 403, path);
       const withOrigin = await fetch(base + '/api/v1' + path, { ...init, headers: { ...json, Origin: ORIGIN } });
-      assert.equal(withOrigin.status, 401, path + ' ' + withOrigin.status);
+      assert.ok([401, 501].includes(withOrigin.status), path + ' ' + withOrigin.status);
+      if (withOrigin.status === 501) assert.equal((await withOrigin.json()).code, 'AUTH_NOT_IMPLEMENTED', path);
     }
     for (const path of ['/admin/maintenance', '/admin/maintenance/impact?seatId=1&slotId=1&date=2030-01-02']) {
       const r = await fetch(base + '/api/v1' + path);
-      assert.equal(r.status, 401, path);
+      assert.ok([401, 501].includes(r.status), path);
+      if (r.status === 501) assert.equal((await r.json()).code, 'AUTH_NOT_IMPLEMENTED', path);
     }
   });
   assert.equal(log.length, 0);

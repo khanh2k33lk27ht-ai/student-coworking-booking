@@ -1,12 +1,5 @@
 # TV1 — Tài khoản và xác thực
 
-## Bản tích hợp ngày 23/12/2026
-
-Đăng nhập dùng cookie HttpOnly. Trang hồ sơ đọc AuthContext, cập nhật tên trên thanh điều hướng. Nhập sai mật khẩu hiện tại không xóa phiên trên giao diện. Dùng `npm run db:accounts` từ root. Các ca A1–A7 đã kiểm trên HTTP và PostgreSQL.
-
-Mã tích hợp ban đầu `cc0059c`, hồi quy cuối `c907ca8`. Xem [báo cáo 51 ca](../testing/test-report.md) và [log thực thi](../testing/evidence/npm-test-c907ca8.txt). Kết quả có ngày hoặc SHA khác là lịch sử kiểm thử của nhánh module.
-
-
 **WBS 1.1.1–1.1.3 · PBI-01 · BR10**. TV1 cung cấp trang đăng nhập, hồ sơ, quản trị tài khoản và xác thực dùng chung cho các module. Mã triển khai và kiểm thử tại `9c4614b`, nền `develop` tại `cd9d10a`.
 
 ## Người dùng và tiêu chí nghiệm thu
@@ -83,7 +76,7 @@ Các đường dẫn dưới đây có tiền tố `/api/v1`. [OpenAPI](../../co
 
 1. Từ thư mục gốc chạy `npm ci`. Sao chép `backend/.env.example` thành `backend/.env` nếu chưa có. Đặt `DATABASE_URL` của PostgreSQL riêng và `APP_ORIGIN=http://localhost:5173` khi dùng Vite mặc định.
 2. Sinh khóa riêng bằng `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`. Đặt kết quả vào `JWT_SECRET` trong `backend/.env`. Không commit file này. Nếu thiếu khóa hoặc dưới 32 byte, server từ chối phát hành phiên.
-3. Chỉ chạy `npm run db:init` trên DB trống, sau đó `npm run db:seed` để tạo tài nguyên. Có thể đăng ký sinh viên tại UI. Để tạo tài khoản mẫu, đặt ba biến mật khẩu riêng trong môi trường local rồi chạy `npm run db:accounts` từ thư mục gốc. Có thể bỏ các biến mật khẩu mẫu sau khi chạy.
+3. Chỉ chạy `npm run db:init` trên DB trống, sau đó `npm run db:seed` để tạo tài nguyên. Có thể đăng ký sinh viên tại UI. Để tạo tài khoản mẫu, đặt ba biến mật khẩu riêng trong môi trường local rồi chạy `node src/modules/accounts/seed.js` **từ thư mục backend**. Có thể bỏ các biến mật khẩu mẫu sau khi chạy.
 4. Từ thư mục gốc chạy `npm run dev:backend` và `npm run dev:frontend` ở hai terminal, mở `http://localhost:5173/auth`.
 
 | Email mặc định | Biến thay email tùy chọn | Biến mật khẩu bắt buộc khi seed |

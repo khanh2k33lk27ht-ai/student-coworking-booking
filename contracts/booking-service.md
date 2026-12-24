@@ -1,5 +1,5 @@
 # Interface BookingService và state transition — v1
-TV4 sở hữu backend/src/modules/booking/service.js; TV3/5/6/7 gọi chung. Tất cả method async. Service dùng PostgreSQL và transaction thật. Actor nội bộ lấy từ req.user ({id,role,isActive:true}), không lấy từ body. Clock now chỉ injection nội bộ để test; production lấy clock server sau khi khóa dữ liệu. tx tùy chọn chỉ từ service đã mở transaction, không từ client.
+TV4 sở hữu backend/src/modules/booking/service.js; TV3/5/6/7 gọi chung. Tất cả method async. Mã nguồn stub tồn tại, chưa thực hiện nghiệp vụ. Actor nội bộ lấy từ req.user ({id,role,isActive:true}), không lấy từ body. Clock now chỉ injection nội bộ để test; production lấy clock server sau khi khóa dữ liệu. tx tùy chọn chỉ từ service đã mở transaction, không từ client.
 
 | Hàm | Input | Output |
 |---|---|---|

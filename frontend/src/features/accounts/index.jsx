@@ -1,5 +1,4 @@
-import { useAuth } from '../../components/AuthContext.jsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { request } from '../../services/api.js';
 import { ROLE } from '../../../../contracts/domain.js';
@@ -143,7 +142,16 @@ function Profile({ user, setUser }) {
 }
 
 function PrivatePage({ admin }) {
-  const { user, setAuthenticatedUser: setUser } = useAuth();
+  const [user, setUser] = useState(null);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    request('getMe', { signal: controller.signal }).then(({ data }) => setUser(data))
+      .catch(err => { if (!controller.signal.aborted) setError(err); });
+    return () => controller.abort();
+  }, []);
+  if (error) return <Feedback error={error} />;
+  if (!user) return <p role="status">Đang tải tài khoản…</p>;
   if (admin && user.role !== ROLE.ADMIN) return <p role="alert">Chỉ quản trị viên được xem danh sách này. <Link to="/student/profile">Về hồ sơ</Link></p>;
   return admin ? <Users current={user} /> : <Profile user={user} setUser={setUser} />;
 }

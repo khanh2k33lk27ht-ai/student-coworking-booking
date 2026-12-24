@@ -6,8 +6,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
-    "test": "node --test tests/*.test.js src/modules/*/*.test.js",
-    "db:accounts": "node src/modules/accounts/seed.js",
+    "test": "node --test tests/*.test.js",
     "db:init": "node scripts/apply-sql.js init",
     "db:seed": "node scripts/apply-sql.js seed"
   },

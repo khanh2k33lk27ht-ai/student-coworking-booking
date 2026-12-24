@@ -6,6 +6,7 @@ const AuthContext = createContext(null);
 /**
  * Shared session provider backed solely by GET /me (HttpOnly cookie managed by TV1).
  * Never persists JWT or identity in localStorage.
+ * Only enables dev_preview when Vite runs in DEV mode and backend explicitly returns 501 AUTH_NOT_IMPLEMENTED.
  */
 export function AuthProvider({ children }) {
   const [state, setState] = useState({ status: 'loading', user: null, error: null });
@@ -19,6 +20,10 @@ export function AuthProvider({ children }) {
     } catch (err) {
       if (err.status === 401) {
         setState({ status: 'unauthenticated', user: null, error: null });
+        return null;
+      }
+      if (import.meta.env.DEV && err.status === 501 && ['AUTH_NOT_IMPLEMENTED', 'NOT_IMPLEMENTED'].includes(err.code)) {
+        setState({ status: 'dev_preview', user: null, error: err });
         return null;
       }
       setState({ status: 'error', user: null, error: err });
@@ -35,9 +40,12 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
-    await request('logout');
-    clearAuth();
-  }, [clearAuth]);
+    try {
+      await request('logout');
+    } finally {
+      setState({ status: 'unauthenticated', user: null, error: null });
+    }
+  }, []);
 
   useEffect(() => {
     void refreshAuth();
@@ -54,6 +62,7 @@ export function AuthProvider({ children }) {
     () => ({
       ...state,
       isAuthenticated: state.status === 'authenticated',
+      isDevPreview: state.status === 'dev_preview',
       refreshAuth,
       setAuthenticatedUser,
       clearAuth,
