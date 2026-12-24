@@ -15,17 +15,20 @@ const messages = {
 };
 
 function parseSelection(search, state) {
+  const validId = n => Number.isInteger(n) && n > 0 && n <= 2147483647;
   const params = new URLSearchParams(search);
   const seatId = Number(params.get('seatId'));
   const slotId = Number(params.get('slotId'));
+  const hours = Number(params.get('hours') ?? 1);
+  const editId = Number(params.get('edit')) || null;
+  if (!validId(hours) || hours > CONFIG.MAX_SESSION_HOURS || (editId && !validId(editId))) return null;
   const date = params.get('date');
   const spaceId = Number(params.get('spaceId') || state?.spaceId);
-  const validId = n => Number.isInteger(n) && n > 0 && n <= 2147483647;
   const day = new Date(date + 'T00:00:00Z');
   if (!validId(seatId) || !validId(slotId) || !Number.isFinite(+day) || day.toISOString().slice(0, 10) !== date)
     return null;
-  const matches = state?.seatId === seatId && state.slotId === slotId && state.date === date && state.spaceId === spaceId;
-  return { seatId, slotId, date, spaceId: validId(spaceId) ? spaceId : null, detail: matches ? state : null };
+  const matches = state?.hours === hours && (state.current?.id ?? null) === editId && state?.seatId === seatId && state.slotId === slotId && state.date === date && state.spaceId === spaceId;
+  return { seatId, slotId, date, hours, editId, spaceId: validId(spaceId) ? spaceId : null, detail: matches ? state : null };
 }
 
 function Summary({ selection, detail }) {
@@ -42,7 +45,7 @@ function Summary({ selection, detail }) {
 }
 
 function Confirmation({ selection }) {
-  const { seatId, slotId, date, spaceId } = selection;
+  const { seatId, slotId, date, spaceId, hours, editId } = selection;
   const initialDetail = selection.detail;
   const [detail, setDetail] = useState(initialDetail);
   const navigate = useNavigate();
@@ -50,7 +53,7 @@ function Confirmation({ selection }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
   const busy = useRef(false);
-  const back = '/student/discovery?' + new URLSearchParams({ date, slotId, ...(spaceId && { spaceId }) });
+  const back = '/student/discovery?' + new URLSearchParams({ date, slotId, hours, ...(editId && { edit: editId }), ...(spaceId && { spaceId }) });
   const message = error && (messages[error.code] || (error.status ? error.message : 'Mất kết nối. Kiểm tra đơn của bạn trước khi thử lại.'));
   const blocked = error && ([400, 401, 403, 404, 409].includes(error.status) || (!detail && spaceId));
 
@@ -60,11 +63,12 @@ function Confirmation({ selection }) {
     const options = { path: { id: spaceId }, signal: controller.signal };
     Promise.all([
       request('getSpace', options),
-      request('getAvailability', { ...options, query: { date, slotId } }),
-    ]).then(([{ data: info }, { data: availability }]) => {
+      request('getAvailability', { ...options, query: { date, slotId, hours, ...(editId && { excludeId: editId }) } }),
+      editId ? request('getMyBooking', { path: { id: editId }, signal: controller.signal }) : null,
+    ]).then(([{ data: info }, { data: availability }, old]) => {
       if (controller.signal.aborted) return;
       const seat = availability.seats.find(item => item.seatId === seatId);
-      setDetail({ ...seat, spaceName: info.space.name, startAt: availability.startAt, endAt: availability.endAt });
+      setDetail({ ...seat, current: old?.data, spaceName: info.space.name, startAt: availability.startAt, endAt: availability.endAt });
       if (!seat?.available) {
         const code = { MAINTENANCE: 'MAINTENANCE_BLOCKED', PAST: 'INVALID_TIME', STUDENT_SLOT_CONFLICT: 'STUDENT_SLOT_CONFLICT' }[seat?.reason];
         setError({ status: 409, code: code || 'SEAT_UNAVAILABLE' });
@@ -75,7 +79,7 @@ function Confirmation({ selection }) {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [initialDetail, spaceId, date, slotId, seatId]);
+  }, [initialDetail, spaceId, date, slotId, seatId, hours, editId]);
 
   async function submit(event) {
     event.preventDefault();
@@ -84,7 +88,9 @@ function Confirmation({ selection }) {
     setSending(true);
     setError(null);
     try {
-      const { data } = await request('createBooking', { body: { seatId, slotId, date } });
+      const { data } = await request(editId ? 'rescheduleReservation' : 'createBooking', {
+        path: editId ? { id: editId } : {}, body: { seatId, slotId, date, hours },
+      });
       navigate('/student/bookings', { replace: true, state: { createdCode: data.code } });
     } catch (err) {
       setError(err);
@@ -96,12 +102,18 @@ function Confirmation({ selection }) {
 
   if (loading) return <p role="status">Đang kiểm tra chỗ học…</p>;
   return <form onSubmit={submit} aria-busy={sending}>
-    <h1>Xác nhận đặt chỗ</h1>
+    <h1>{editId ? 'Xác nhận đổi lịch' : 'Xác nhận đặt chỗ'}</h1>
+    {editId && detail?.current && <>
+      <h2>Lịch hiện tại · {detail.current.code}</h2>
+      <Summary selection={{ ...selection, date: new Intl.DateTimeFormat('sv-SE', { timeZone: CONFIG.TIME_ZONE })
+        .format(new Date(detail.current.startAt)) }} detail={detail.current} />
+      <h2>Lịch mới · Chờ duyệt lại</h2>
+    </>}
     <p>Kiểm tra chỗ ngồi và thời gian trước khi gửi yêu cầu.</p>
     <Summary selection={selection} detail={detail} />
     {error && <p role="alert" className="booking-error">{message}</p>}
     <div className="booking-actions">
-      {!blocked && <button disabled={sending}>{sending ? 'Đang gửi…' : 'Xác nhận đặt chỗ'}</button>}
+      {!blocked && <button disabled={sending}>{sending ? 'Đang gửi…' : editId ? 'Đổi lịch và gửi duyệt' : 'Xác nhận đặt chỗ'}</button>}
       {error?.status === 401 && <Link className="booking-primary" to="/auth">Đăng nhập</Link>}
       {error && <Link to="/student/bookings">Xem đơn của tôi</Link>}
       {!sending && <Link to={back} state={error?.status === 409 ? { conflictMessage: message } : null}>

@@ -24,7 +24,7 @@ const BOOKING_SELECT = `
   SELECT b.id, b.code, b.user_id, sp.id AS space_id, sp.name AS space_name, d.id AS desk_id, d.code AS desk_code,
          se.id AS seat_id, se.code AS seat_code, b.slot_id, b.start_at, b.end_at, b.status, b.reason,
          b.checked_in_at, b.checked_out_at, b.created_at, b.updated_at
-  FROM bookings b
+  FROM reservations b JOIN bookings held ON held.reservation_id=b.id
   JOIN seats se ON se.id = b.seat_id
   JOIN desks d ON d.id = se.desk_id
   JOIN spaces sp ON sp.id = d.space_id`;
@@ -95,7 +95,7 @@ export function createMaintenanceRepository() {
     async findHoldingBookings(db, { seatId, startAt }) {
       const { rows } = await db.query(
         `${BOOKING_SELECT}
-         WHERE b.seat_id = $1 AND b.start_at = $2 AND b.status IN ('PENDING', 'CONFIRMED', 'IN_USE')
+         WHERE held.seat_id = $1 AND held.start_at = $2 AND held.status IN ('PENDING', 'CONFIRMED', 'IN_USE', 'HELD')
          ORDER BY b.id`,
         [seatId, startAt],
       );

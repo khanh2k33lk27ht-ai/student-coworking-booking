@@ -46,7 +46,7 @@ export async function getStats(query, { now = new Date(), sync = syncDueBookings
   }
   const denominator = byStatus.NO_SHOW + byStatus.IN_USE + byStatus.COMPLETED;
   return {
-    ...range, total, byStatus,
+    ...range, total, byStatus, seatSlots: rows.reduce((n,r) => n + (r.slots ?? r.total ?? 0), 0),
     noShowRate: denominator ? byStatus.NO_SHOW / denominator : null,
     daily: Array.from(days, ([date, total]) => ({ date, total })),
     spaces: [...spaces.values()]

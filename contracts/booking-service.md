@@ -1,3 +1,5 @@
+> **NV01** bổ sung đặt theo khoảng, đổi lịch, gia hạn và xử lý theo phiên. Xem [quy tắc V2](../docs/NV01.md) cho các thay đổi so với V1 bên dưới.
+
 # Interface BookingService và state transition — v1
 TV4 sở hữu backend/src/modules/booking/service.js; TV3/5/6/7 gọi chung. Tất cả method async. Service dùng PostgreSQL và transaction thật. Actor nội bộ lấy từ req.user ({id,role,isActive:true}), không lấy từ body. Clock now chỉ injection nội bộ để test; production lấy clock server sau khi khóa dữ liệu. tx tùy chọn chỉ từ service đã mở transaction, không từ client.
 

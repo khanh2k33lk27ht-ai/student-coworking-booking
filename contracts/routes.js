@@ -465,6 +465,28 @@ export const operations = {
     ],
     "bodyRequired": false,
     "successStatus": 200
+  },
+  "extendReservation": {
+    "method": "POST",
+    "path": "/reservations/{id}/extend",
+    "module": "booking",
+    "owner": "TV4",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": true,
+    "successStatus": 200
+  },
+  "rescheduleReservation": {
+    "method": "POST",
+    "path": "/reservations/{id}/reschedule",
+    "module": "booking",
+    "owner": "TV4",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": true,
+    "successStatus": 200
   }
 };
 export function resolveOperation(id, pathParams={}, query={}) {

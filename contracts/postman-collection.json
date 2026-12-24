@@ -880,6 +880,65 @@
           }
         }
       ]
+    },
+    {
+      "name": "NV01",
+      "item": [
+        {
+          "name": "extendReservation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{id}}/extend",
+            "description": "Hợp đồng createBooking; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hours\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "rescheduleReservation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/reservations/{{id}}/reschedule",
+            "description": "Hợp đồng createBooking; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"seatId\": 1,\n  \"slotId\": 1,\n  \"date\": \"2030-01-02\",\n  \"hours\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
     }
   ]
 }

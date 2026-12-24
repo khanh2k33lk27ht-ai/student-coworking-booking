@@ -11,6 +11,7 @@ const toIso = (val) => (val ? new Date(val).toISOString() : null);
 function mapBookingRow(row) {
   return {
     id: Number(row.id),
+    ...(row.slots && { slots: row.slots }),
     code: row.code,
     userId: Number(row.user_id),
     spaceId: Number(row.space_id),
@@ -65,7 +66,7 @@ export function createBookingManagementService(deps = {}) {
 
       const where = conditions.join(' AND ');
       const countRes = await query(
-        `SELECT COUNT(*)::int AS total FROM bookings b WHERE ${where}`,
+        `SELECT COUNT(*)::int AS total FROM reservations b WHERE ${where}`,
         params
       );
       const total = countRes.rows[0]?.total ?? 0;
@@ -74,13 +75,13 @@ export function createBookingManagementService(deps = {}) {
       const listParams = [...params, limit, offset];
       const rowsRes = await query(
         `SELECT
-           b.id, b.code, b.user_id, b.seat_id, b.slot_id,
+           b.slots, b.id, b.code, b.user_id, b.seat_id, b.slot_id,
            b.start_at, b.end_at, b.status, b.reason,
            b.checked_in_at, b.checked_out_at, b.created_at, b.updated_at,
            s.code AS seat_code,
            d.id AS desk_id, d.code AS desk_code,
            sp.id AS space_id, sp.name AS space_name
-         FROM bookings b
+         FROM reservations b
          JOIN seats s ON s.id = b.seat_id
          JOIN desks d ON d.id = s.desk_id
          JOIN spaces sp ON sp.id = d.space_id
@@ -101,13 +102,13 @@ export function createBookingManagementService(deps = {}) {
 
       const res = await query(
         `SELECT
-           b.id, b.code, b.user_id, b.seat_id, b.slot_id,
+           b.slots, b.id, b.code, b.user_id, b.seat_id, b.slot_id,
            b.start_at, b.end_at, b.status, b.reason,
            b.checked_in_at, b.checked_out_at, b.created_at, b.updated_at,
            s.code AS seat_code,
            d.id AS desk_id, d.code AS desk_code,
            sp.id AS space_id, sp.name AS space_name
-         FROM bookings b
+         FROM reservations b
          JOIN seats s ON s.id = b.seat_id
          JOIN desks d ON d.id = s.desk_id
          JOIN spaces sp ON sp.id = d.space_id
@@ -154,7 +155,7 @@ export function createBookingManagementService(deps = {}) {
       const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
       const countRes = await query(
         `SELECT COUNT(*)::int AS total
-         FROM bookings b
+         FROM reservations b
          JOIN seats s ON s.id = b.seat_id
          JOIN desks d ON d.id = s.desk_id
          JOIN spaces sp ON sp.id = d.space_id
@@ -167,14 +168,14 @@ export function createBookingManagementService(deps = {}) {
       const listParams = [...params, limit, offset];
       const rowsRes = await query(
         `SELECT
-           b.id, b.code, b.user_id, b.seat_id, b.slot_id,
+           b.slots, b.id, b.code, b.user_id, b.seat_id, b.slot_id,
            b.start_at, b.end_at, b.status, b.reason,
            b.checked_in_at, b.checked_out_at, b.created_at, b.updated_at,
            s.code AS seat_code,
            d.id AS desk_id, d.code AS desk_code,
            sp.id AS space_id, sp.name AS space_name,
            u.id AS student_id, u.full_name AS student_full_name, u.email AS student_email
-         FROM bookings b
+         FROM reservations b
          JOIN seats s ON s.id = b.seat_id
          JOIN desks d ON d.id = s.desk_id
          JOIN spaces sp ON sp.id = d.space_id

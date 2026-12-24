@@ -268,7 +268,7 @@ test('repository: SQL tham số hóa, giờ theo Asia/Ho_Chi_Minh, sort đúng c
   await repo.releaseActive(db, 5);
   assert.match(queries[3].sql, /WHERE id = \$1 AND active/);
   await repo.findHoldingBookings(db, { seatId: 1, startAt: new Date('2030-01-02T01:00:00Z') });
-  assert.match(queries[4].sql, /status IN \('PENDING', 'CONFIRMED', 'IN_USE'\)/);
+  assert.match(queries[4].sql, /status IN \('PENDING', 'CONFIRMED', 'IN_USE', 'HELD'\)/);
   assert.equal(queries.some((q) => /UPDATE bookings/i.test(q.sql)), false, 'TV7 không UPDATE bookings');
 });
 

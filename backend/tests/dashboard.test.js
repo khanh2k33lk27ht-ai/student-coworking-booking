@@ -145,6 +145,7 @@ test('TC14–20 PostgreSQL migration, inactive space, time bounds and no duplica
     await db.query('CREATE SCHEMA tv8_fixture');
     await db.query('SET LOCAL search_path = tv8_fixture');
     await db.query(await readFile(new URL('../../database/migrations/001_initial.sql', import.meta.url), 'utf8'));
+    await db.query(await readFile(new URL('../../database/migrations/002_nv01.sql', import.meta.url), 'utf8'));
     // Populate other rooms first so the fixture cannot rely on fresh identity sequences.
     await db.query(await readFile(new URL('../../database/seeds/001_resources.sql', import.meta.url), 'utf8'));
     async function insertId(sql, params) {

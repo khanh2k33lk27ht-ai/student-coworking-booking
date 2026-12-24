@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { request } from '../../services/api.js';
 
 import { BOOKING_STATUS, CONFIG } from '../../../../contracts/domain.js';
@@ -12,6 +12,7 @@ const STATUS_STYLE = {
   PENDING: { bg: '#fef3c7', text: '#92400e' },
   CONFIRMED: { bg: '#dbeafe', text: '#1e40af' },
   IN_USE: { bg: '#d1fae5', text: '#065f46' },
+  HELD: { bg: '#e0f2fe', text: '#075985' },
   CANCELLED: { bg: '#f3f4f6', text: '#374151' },
   REJECTED: { bg: '#fee2e2', text: '#991b1b' },
   EXPIRED: { bg: '#e5e7eb', text: '#4b5563' },
@@ -159,7 +160,7 @@ export default function BookingManagementPage() {
           <p style={{ margin: '4px 0 0', color: '#6b7280', fontSize: 14 }}>
             {isAdmin
               ? 'Xem danh sách đơn, duyệt hoặc từ chối đơn PENDING trước giờ bắt đầu.'
-              : 'Theo dõi lịch cá nhân, xem chi tiết và hủy đơn trước giờ bắt đầu.'}
+              : 'Đổi hoặc hủy trước giờ bắt đầu. Khi đang học, bạn có thể gia hạn trên cùng ghế.'}
           </p>
         </div>
 
@@ -322,6 +323,24 @@ export default function BookingManagementPage() {
                         >
                           Chi tiết
                         </button>
+                        {canCancel && <Link className="ss-btn ss-btn-secondary ss-btn-sm"
+                          to={'/student/discovery?' + new URLSearchParams({
+                            edit: b.id, hours: b.slots.length, spaceId: b.spaceId, slotId: b.slotId,
+                            date: new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date(b.startAt)),
+                          })}>Đổi lịch</Link>}
+                        {!isAdmin && b.status === 'IN_USE' && new Date(b.endAt) > now &&
+                          b.slots?.length < CONFIG.MAX_SESSION_HOURS && (
+                          <form onSubmit={event => {
+                            event.preventDefault();
+                            updateBooking('extendReservation', b, { hours: Number(event.currentTarget.elements.hours.value) });
+                          }}>
+                            <select name="hours" aria-label="Thời lượng gia hạn" className="ss-input">
+                              {Array.from({ length: CONFIG.MAX_SESSION_HOURS - b.slots.length }, (_, i) =>
+                                <option key={i} value={i+1}>+{i+1} giờ</option>)}
+                            </select>
+                            <button className="ss-btn ss-btn-primary ss-btn-sm" disabled={submitting}>Gia hạn</button>
+                          </form>
+                        )}
                         {canCancel && (
                           <button
                             disabled={submitting}
@@ -412,6 +431,9 @@ export default function BookingManagementPage() {
             <p><strong>Không gian:</strong> {detailBooking.spaceName}</p>
             <p><strong>Vị trí:</strong> Bàn {detailBooking.deskCode} - Ghế {detailBooking.seatCode}</p>
             <p><strong>Thời gian:</strong> {formatRange(detailBooking.startAt, detailBooking.endAt)}</p>
+            <ul>{detailBooking.slots?.map(slot => <li key={slot.slotId}>
+              {formatRange(slot.startAt, slot.endAt)} · <StatusBadge status={slot.status} />
+            </li>)}</ul>
             <p><strong>Lý do:</strong> {detailBooking.reason || 'Không có'}</p>
             <p><strong>Check-in:</strong> {detailBooking.checkedInAt ? new Date(detailBooking.checkedInAt).toLocaleString('vi-VN', { timeZone }) : '-'}</p>
             <p><strong>Check-out:</strong> {detailBooking.checkedOutAt ? new Date(detailBooking.checkedOutAt).toLocaleString('vi-VN', { timeZone }) : '-'}</p>

@@ -49,7 +49,7 @@ function checkContext(ctx, { date }, now) {
 function splitHolding(bookings) {
   return {
     affected: bookings.filter((b) => HOLDING_AFFECTED.has(b.status)),
-    inUse: bookings.filter((b) => b.status === BOOKING_STATUS.IN_USE),
+    inUse: bookings.filter((b) => [BOOKING_STATUS.IN_USE, BOOKING_STATUS.HELD].includes(b.status)),
   };
 }
 

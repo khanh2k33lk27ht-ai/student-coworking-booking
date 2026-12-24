@@ -70,6 +70,7 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
   const pool = getPool();
   assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name, schema);
   await pool.query(await file('database/migrations/001_initial.sql'));
+  await pool.query(await file('database/migrations/002_nv01.sql'));
   await pool.query(await file('database/seeds/001_resources.sql'));
   const password = randomUUID();
   const email = 'qa-admin@example.invalid';
@@ -241,7 +242,7 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
     const stats = (await admin('getStats', { query: range })).data;
     assert.equal(stats.total, 9);
     assert.deepEqual(stats.byStatus, { COMPLETED: 2, NO_SHOW: 1, CANCELLED: 3, EXPIRED: 1,
-      REJECTED: 2, IN_USE: 0, CONFIRMED: 0, PENDING: 0 });
+      HELD: 0, REJECTED: 2, IN_USE: 0, CONFIRMED: 0, PENDING: 0 });
     assert.equal(stats.noShowRate, 1 / 3);
     assert.equal((await admin('getStats', { query: { ...range, spaceId: 2 } })).data.noShowRate, null);
   });
@@ -301,6 +302,31 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
   await runScenarios(t, {
     admin, a, b, date, student, other, approve, state, credentials,
     setTime: time => clock.setTime(at(time)),
+  });
+
+  await t.test('NV01 range, reschedule, check-in once and extend via HTTP', async () => {
+    const day = new Date(Date.parse(date) + 6 * 86400000).toISOString().slice(0, 10);
+    const body = { seatId: 1, date: day, slotId: 1, hours: 3 };
+    const { id, code } = (await a('createBooking', { body })).data;
+    await approve(id);
+    const filter = { date: day, startLocal: '08:00', hours: 3, onlyAvailable: true };
+    assert.equal((await a('listSpaces', { query: filter })).meta.total, 0);
+    assert.ok((await a('listSpaces', { query: { ...filter, excludeId: id } })).meta.total > 0);
+    const query = { date: day, slotId: 2, hours: 2, excludeId: id };
+    assert.equal((await a('getAvailability', { id: 1, query })).data.seats[0].available, true);
+    await b('rescheduleReservation', { id, body, status: 404 });
+    const moved = (await a('rescheduleReservation', { id, body: { ...body, slotId: 2, hours: 2 } })).data;
+    assert.equal(moved.status, 'PENDING');
+    await approve(id);
+    clock.setTime(Date.parse(moved.startAt));
+    await admin('login', { body: { email, password } });
+    await a('login', { body: credentials(0) });
+    await b('login', { body: credentials(1) });
+    await admin('checkIn', { body: { code } });
+    const extended = (await a('extendReservation', { id, body: { hours: 2 } })).data;
+    assert.equal(extended.slots.length, 4);
+    assert.equal(extended.code, code);
+    await admin('checkOut', { body: { code } });
   });
 
   await t.test('TV1 profile, role and token revocation', async () => {

@@ -27,7 +27,7 @@ export function createViolationRepository(db = defaultDb) {
     async insertForOwner({ bookingId, reporterId, description }) {
       const { rows } = await db.query(
         `INSERT INTO violation_reports (booking_id, reporter_id, description)
-         SELECT b.id, $2, $3 FROM bookings b WHERE b.id = $1 AND b.user_id = $2
+         SELECT b.id, $2, $3 FROM reservations b WHERE b.id = $1 AND b.user_id = $2
          RETURNING ${COLUMNS}`,
         [bookingId, reporterId, description],
       );

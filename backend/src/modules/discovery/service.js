@@ -37,6 +37,7 @@ function sanitizeAvailability(raw) {
   return {
     spaceId: raw.spaceId,
     date: raw.date,
+    ...(raw.usedHours != null && { usedHours: raw.usedHours }),
     slotId: raw.slotId,
     startAt: raw.startAt,
     endAt: raw.endAt,
@@ -118,10 +119,18 @@ export function createDiscoveryService({
       const availableSpaces = [];
       for (const candidate of candidates) {
         if (!candidate.slotId) continue;
-        const availability = await bookingService.getAvailability(
-          { spaceId: candidate.space.id, date, slotId: candidate.slotId },
-          actor, { alreadySynced }
-        );
+        let availability;
+        try {
+          availability = await bookingService.getAvailability({
+            spaceId: candidate.space.id, date, slotId: candidate.slotId,
+            ...(query.hours && { hours: query.hours }),
+            ...(query.excludeId && { excludeId: query.excludeId }),
+          }, actor, { alreadySynced });
+        } catch (error) {
+          if (query.hours && error.code === 'INVALID_SLOT') continue;
+          throw error;
+        }
+        if (availability.usedHours + (query.hours ?? 1) > CONFIG.MAX_DAILY_HOURS) continue;
         if (Array.isArray(availability?.seats) && availability.seats.some((seat) => seat.available === true)) {
           availableSpaces.push(candidate.space);
         }
@@ -149,9 +158,9 @@ export function createDiscoveryService({
     return detail;
   }
 
-  async function getAvailability({ spaceId, date, slotId }, actor) {
+  async function getAvailability({ spaceId, date, slotId, ...range }, actor) {
     const alreadySynced = await syncBefore(bookingService);
-    const availability = await bookingService.getAvailability({ spaceId, date, slotId }, actor, { alreadySynced });
+    const availability = await bookingService.getAvailability({ spaceId, date, slotId, ...range }, actor, { alreadySynced });
     return sanitizeAvailability(availability);
   }
 

@@ -6,14 +6,14 @@
 |---|---|---|---|
 | [frontend](frontend/) | Giao diện sinh viên và quản trị viên | React 18, React Router 6, Vite 6 | 5173 |
 | [backend](backend/) | REST API, xác thực và đồng bộ trạng thái đơn | Node.js, Express 4 | 3000 |
-| [database](database/) | Lược đồ 10 bảng và dữ liệu mẫu | PostgreSQL | 5432 |
+| [database](database/) | Lược đồ PostgreSQL và dữ liệu mẫu | PostgreSQL | 5432 |
 | [contracts](contracts/) | Đặc tả API và bộ request kiểm thử | [OpenAPI](contracts/openapi.json), [Postman](contracts/postman-collection.json) | — |
 
 ## Chạy nhanh
 
 Cần **Node.js 22 trở lên**, npm và PostgreSQL đang chạy. Dùng PowerShell tại thư mục gốc của dự án. Trên macOS hoặc Linux, dùng `npm` thay cho `npm.cmd`.
 
-**Nếu máy đã có dữ liệu và cấu hình**, chuyển thẳng đến [Khởi động ứng dụng](#khởi-động-ứng-dụng).
+**DB V1 đã có dữ liệu** cần sao lưu và chạy `npm run db:nv01` một lần trước khi khởi động. Xem [NV01 · nâng cấp, rollback, API và nghiệm thu](docs/NV01.md).
 
 ### 1. Cài đặt lần đầu
 
@@ -80,7 +80,7 @@ Dùng `Ctrl+C` ở từng terminal để dừng. Dữ liệu vẫn được lưu
 
 ## Vòng đời đơn đặt chỗ
 
-Mỗi đơn giữ một ghế trong 60 phút, bắt đầu vào giờ tròn theo giờ Việt Nam. Sinh viên có thể đặt từ hôm nay đến 7 ngày tới, trước giờ bắt đầu. Mỗi sinh viên chỉ được giữ một chỗ trong cùng khung giờ.
+Mỗi đơn giữ một ghế trong 1–4 giờ liên tiếp, tối đa 6 giờ/người/ngày, bắt đầu vào giờ tròn theo giờ Việt Nam. Có thể đổi lịch trước giờ bắt đầu hoặc gia hạn khi đang sử dụng. Sinh viên có thể đặt từ hôm nay đến 7 ngày tới, trước giờ bắt đầu. Mỗi sinh viên chỉ được giữ một chỗ trong cùng khung giờ.
 
 | Trạng thái | Khi nào xảy ra |
 |---|---|

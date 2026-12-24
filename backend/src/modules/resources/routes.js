@@ -27,7 +27,7 @@ async function getSpaceDto(db,id) {
 }
 async function assertNoActiveImpact(db,seatIds,message='Tài nguyên đang có đặt chỗ hoặc lịch bảo trì trong tương lai') {
  if(!seatIds.length)return;
- const b=await db.query(`SELECT 1 FROM bookings WHERE seat_id=ANY($1::int[]) AND status IN ('PENDING','CONFIRMED','IN_USE') AND end_at>now() LIMIT 1`,[seatIds]);
+ const b=await db.query(`SELECT 1 FROM bookings WHERE seat_id=ANY($1::int[]) AND status IN ('PENDING','CONFIRMED','IN_USE','HELD') AND end_at>now() LIMIT 1`,[seatIds]);
  if(b.rowCount)fail(409,'RESOURCE_IN_USE',message);
  const m=await db.query(`SELECT 1 FROM maintenance_blocks WHERE seat_id=ANY($1::int[]) AND active=true AND end_at>now() LIMIT 1`,[seatIds]);
  if(m.rowCount)fail(409,'RESOURCE_IN_USE','Tài nguyên đang có lịch bảo trì');
@@ -198,7 +198,7 @@ async function putSlots(req,res){
   const removed=current.filter(row=>row.is_active&&!active.includes(mapSlot(row).startLocal));
   if(removed.length){
    const impact=await tx.query(`SELECT 1 FROM bookings WHERE slot_id=ANY($1::int[])
-    AND status IN ('PENDING','CONFIRMED','IN_USE') AND end_at>now() LIMIT 1`,[removed.map(row=>row.id)]);
+    AND status IN ('PENDING','CONFIRMED','IN_USE','HELD') AND end_at>now() LIMIT 1`,[removed.map(row=>row.id)]);
    if(impact.rowCount)fail(409,'RESOURCE_IN_USE','Không thể thay đổi khung giờ đang có đặt chỗ');
    const maint=await tx.query(`SELECT 1 FROM maintenance_blocks mb
     JOIN seats st ON st.id=mb.seat_id JOIN desks d ON d.id=st.desk_id

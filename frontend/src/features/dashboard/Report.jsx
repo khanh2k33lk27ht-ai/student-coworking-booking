@@ -1,6 +1,7 @@
 import { BOOKING_STATUS } from '../../../../contracts/domain.js';
 
 const statusLabels = {
+  HELD: ['Tạm giữ', '#64748b'],
   PENDING: ['Chờ duyệt', '#b26809'],
   CONFIRMED: ['Đã xác nhận', '#4165ca'],
   IN_USE: ['Đang sử dụng', '#10758c'],
@@ -66,6 +67,7 @@ export default function Report({ stats, options }) {
     spaces.find(s => s.spaceId === spaceId)?.spaceName ?? options?.find(s => s.id === spaceId)?.name;
   return <>
     <p className="db-range" role="status">
+      {number(stats.seatSlots)} lượt ghế theo giờ ·
       {dateLabel(from)} – {dateLabel(to)} · {selected ?? ('Không gian #' + spaceId)}
     </p>
     <div className="db-kpis">

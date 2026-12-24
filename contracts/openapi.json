@@ -2588,6 +2588,26 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
+            }
+          },
+          {
+            "name": "excludeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
           }
         ],
         "responses": {
@@ -2634,6 +2654,9 @@
           },
           "501": {
             "$ref": "#/components/responses/Error501"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
           }
         },
         "x-error-codes": {
@@ -2660,6 +2683,9 @@
           "501": [
             "NOT_IMPLEMENTED",
             "AUTH_NOT_IMPLEMENTED"
+          ],
+          "409": [
+            "INVALID_STATE"
           ]
         }
       }
@@ -2766,7 +2792,7 @@
           "discovery"
         ],
         "summary": "Khả dụng của ghế",
-        "description": "Slot thuộc space; chỉ ghế thuộc space. Không lộ thông tin người đặt khác; nếu người dùng đã có đơn active cùng giờ, các ghế không thể đặt.",
+        "description": "Kiểm tra trọn khoảng từ slotId. excludeId chỉ áp dụng cho đơn của chính mình có thể đổi lịch.",
         "x-owner": "TV3",
         "x-module": "discovery",
         "x-roles": [
@@ -2801,6 +2827,26 @@
             "name": "slotId",
             "in": "query",
             "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "hours",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
+            }
+          },
+          {
+            "name": "excludeId",
+            "in": "query",
+            "required": false,
             "schema": {
               "type": "integer",
               "minimum": 1,
@@ -2864,6 +2910,9 @@
           },
           "501": {
             "$ref": "#/components/responses/Error501"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
           }
         },
         "x-error-codes": {
@@ -2890,6 +2939,9 @@
           "501": [
             "NOT_IMPLEMENTED",
             "AUTH_NOT_IMPLEMENTED"
+          ],
+          "409": [
+            "INVALID_STATE"
           ]
         }
       }
@@ -2901,7 +2953,7 @@
           "booking"
         ],
         "summary": "Tạo đơn đặt chỗ",
-        "description": "Ngày ví dụ minh họa; khi chạy chọn ngày thật trong cửa sổ +7 ngày. Tạo PENDING và code unique; server suy ra UTC từ local, giao dịch giữ ghế và thời gian sinh viên.",
+        "description": "Ngày ví dụ minh họa; khi chạy chọn ngày thật trong cửa sổ +7 ngày. Tạo PENDING và code unique; server suy ra UTC từ local, giao dịch giữ ghế và thời gian sinh viên. hours: số giờ liên tiếp từ slotId, mặc định 1.",
         "x-owner": "TV4",
         "x-module": "booking",
         "x-roles": [
@@ -3026,7 +3078,8 @@
           "409": [
             "SEAT_UNAVAILABLE",
             "STUDENT_SLOT_CONFLICT",
-            "MAINTENANCE_BLOCKED"
+            "MAINTENANCE_BLOCKED",
+            "DAILY_LIMIT"
           ],
           "500": [
             "INTERNAL_ERROR"
@@ -5126,6 +5179,286 @@
           ]
         }
       }
+    },
+    "/reservations/{id}/extend": {
+      "post": {
+        "operationId": "extendReservation",
+        "tags": [
+          "booking"
+        ],
+        "summary": "Gia hạn phiên cá nhân",
+        "description": "Gia hạn phiên cá nhân",
+        "x-owner": "TV4",
+        "x-module": "booking",
+        "x-roles": [
+          "STUDENT"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                  }
+                },
+                "required": [
+                  "hours"
+                ]
+              },
+              "example": {
+                "hours": 1
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error501"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Booking"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Browser tự gửi; Postman đặt APP_ORIGIN (mặc định http://localhost:5173)."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "x-error-codes": {
+          "400": [
+            "INVALID_INPUT",
+            "INVALID_JSON",
+            "OUTSIDE_BOOKING_WINDOW",
+            "INVALID_SLOT",
+            "INVALID_TIME"
+          ],
+          "401": [
+            "UNAUTHENTICATED",
+            "SESSION_EXPIRED",
+            "ACCOUNT_DISABLED"
+          ],
+          "403": [
+            "FORBIDDEN",
+            "ORIGIN_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "SEAT_UNAVAILABLE",
+            "STUDENT_SLOT_CONFLICT",
+            "MAINTENANCE_BLOCKED",
+            "DAILY_LIMIT",
+            "INVALID_STATE",
+            "WAITLIST_PRIORITY"
+          ],
+          "500": [
+            "INTERNAL_ERROR"
+          ],
+          "501": [
+            "NOT_IMPLEMENTED",
+            "AUTH_NOT_IMPLEMENTED"
+          ]
+        }
+      }
+    },
+    "/reservations/{id}/reschedule": {
+      "post": {
+        "operationId": "rescheduleReservation",
+        "tags": [
+          "booking"
+        ],
+        "summary": "Đổi lịch hoặc ghế",
+        "description": "Đổi lịch hoặc ghế",
+        "x-owner": "TV4",
+        "x-module": "booking",
+        "x-roles": [
+          "STUDENT"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BookingInput"
+              },
+              "example": {
+                "seatId": 1,
+                "slotId": 1,
+                "date": "2030-01-02",
+                "hours": 2
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error501"
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Booking"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Browser tự gửi; Postman đặt APP_ORIGIN (mặc định http://localhost:5173)."
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "x-error-codes": {
+          "400": [
+            "INVALID_INPUT",
+            "INVALID_JSON",
+            "OUTSIDE_BOOKING_WINDOW",
+            "INVALID_SLOT",
+            "INVALID_TIME"
+          ],
+          "401": [
+            "UNAUTHENTICATED",
+            "SESSION_EXPIRED",
+            "ACCOUNT_DISABLED"
+          ],
+          "403": [
+            "FORBIDDEN",
+            "ORIGIN_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "SEAT_UNAVAILABLE",
+            "STUDENT_SLOT_CONFLICT",
+            "MAINTENANCE_BLOCKED",
+            "DAILY_LIMIT",
+            "INVALID_STATE",
+            "WAITLIST_PRIORITY"
+          ],
+          "500": [
+            "INTERNAL_ERROR"
+          ],
+          "501": [
+            "NOT_IMPLEMENTED",
+            "AUTH_NOT_IMPLEMENTED"
+          ]
+        }
+      }
     }
   },
   "components": {
@@ -5155,7 +5488,8 @@
           "REJECTED",
           "EXPIRED",
           "NO_SHOW",
-          "COMPLETED"
+          "COMPLETED",
+          "HELD"
         ]
       },
       "Error": {
@@ -5189,7 +5523,9 @@
               "INTERNAL_ERROR",
               "DB_UNAVAILABLE",
               "NOT_IMPLEMENTED",
-              "AUTH_NOT_IMPLEMENTED"
+              "AUTH_NOT_IMPLEMENTED",
+              "DAILY_LIMIT",
+              "WAITLIST_PRIORITY"
             ]
           },
           "message": {
@@ -6080,6 +6416,10 @@
             "items": {
               "$ref": "#/components/schemas/AvailabilitySeat"
             }
+          },
+          "usedHours": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -6112,6 +6452,11 @@
           "date": {
             "type": "string",
             "format": "date"
+          },
+          "hours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
           }
         },
         "required": [
@@ -6224,6 +6569,37 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "slotId": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "startAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "endAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/BookingStatus"
+                }
+              },
+              "required": [
+                "slotId",
+                "startAt",
+                "endAt",
+                "status"
+              ]
+            }
           }
         },
         "required": [
@@ -6689,6 +7065,10 @@
           "COMPLETED": {
             "type": "integer",
             "minimum": 0
+          },
+          "HELD": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -6793,6 +7173,10 @@
                 "total"
               ]
             }
+          },
+          "seatSlots": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [

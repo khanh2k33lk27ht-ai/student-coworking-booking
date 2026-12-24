@@ -1,8 +1,8 @@
-import { BOOKING_ACTION as A, ROLE } from '../../../../contracts/domain.js';
+import { BOOKING_ACTION as A, CONFIG, ROLE } from '../../../../contracts/domain.js';
 import { getPool, withTransaction } from '../../config/database.js';
 import { AppError } from '../../http/respond.js';
 import { lockSpaces, lockSeats, lockUsers, lockBookings } from './locks.js';
-import { checkDate, dueAction, invalidState, missing, nextStatus, requireActor, validateCommand } from './rules.js';
+import { checkDate, dueAction, invalidSlot, invalidState, missing, nextStatus, requireActor, validateCommand } from './rules.js';
 import * as repo from './repository.js';
 
 const inTransaction = (tx, work) => tx ? work(tx) : withTransaction(work);
@@ -17,26 +17,68 @@ async function verifyUser(tx, actor) {
     throw new AppError(401, 'SESSION_EXPIRED', 'Vui lòng đăng nhập lại.');
 }
 
-/** Only the authenticated actor supplies user identity. options.tx and options.now are internal. */
-export async function createBooking({ seatId, slotId, date }, actor, options = {}) {
+const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: CONFIG.TIME_ZONE });
+
+function editable(row, actor, now, extending = false) {
+  if (!row || row.user_id !== actor.id) throw missing();
+  if (extending ? row.status !== 'IN_USE' || now >= row.end_at || now < row.start_at
+    : !['PENDING', 'CONFIRMED'].includes(row.status) || now >= row.start_at) throw invalidState();
+}
+
+export const createBooking = (input, actor, options = {}) =>
+  reserve('CREATE', null, input, actor, options);
+export const rescheduleReservation = (id, input, actor, options = {}) =>
+  reserve('RESCHEDULE', id, input, actor, options);
+export const extendReservation = (id, input, actor, options = {}) =>
+  reserve('EXTEND', id, input, actor, options);
+
+async function reserve(action, id, input, actor, options) {
   requireActor(actor, ROLE.STUDENT);
+  if (action !== 'CREATE' && (!Number.isInteger(id) || id < 1)) throw missing();
+  const extending = action === 'EXTEND';
+  const hours = input.hours ?? 1;
   try {
     return await inTransaction(options.tx, async tx => {
+      const ref = id && await repo.findBooking(tx, { bookingId: id });
+      if (id && ref?.user_id !== actor.id) throw missing();
+      const seatId = extending ? ref.seat_id : input.seatId;
       const spaceId = await repo.seatSpace(tx, seatId);
-      await lockSpaces(tx, [spaceId]);
-      await lockSeats(tx, [seatId]);
+      await lockSpaces(tx, ref ? [spaceId, ref.space_id] : [spaceId]);
+      await lockSeats(tx, ref ? [seatId, ref.seat_id] : [seatId]);
       await lockUsers(tx, [actor.id]);
+      if (id) await lockBookings(tx, [id]);
       await verifyUser(tx, actor);
+      const row = id && await repo.findBooking(tx, { bookingId: id });
       const now = clock(options);
+      if (id) {
+        editable(row, actor, now, extending);
+        if (row.seat_id !== ref.seat_id || +row.updated_at !== +ref.updated_at) throw invalidState();
+        if (extending && row.slots.length + hours > CONFIG.MAX_SESSION_HOURS) throw invalidSlot();
+      }
+      const date = extending ? localDay.format(row.start_at) : input.date;
       checkDate(date, now);
-      const slot = await repo.readSlot(tx, { spaceId, slotId, date });
-      const [seat] = await repo.readSeats(tx, { spaceId, seatId, startAt: slot.startAt, userId: actor.id, now });
-      if (!seat || seat.reason === 'INACTIVE') throw new AppError(404, 'NOT_FOUND', 'Ghế không còn hoạt động.');
-      if (seat.reason === 'PAST') throw new AppError(400, 'INVALID_TIME', 'Khung giờ đã bắt đầu.');
-      if (seat.reason === 'MAINTENANCE') throw new AppError(409, 'MAINTENANCE_BLOCKED', 'Ghế đang bảo trì.');
-      if (seat.reason === 'STUDENT_SLOT_CONFLICT') throw studentConflict();
-      if (!seat.available) throw seatConflict();
-      return repo.insertBooking(tx, { seatId, slotId, userId: actor.id, ...slot, now });
+      const slots = await repo.readRange(tx, { spaceId, date, hours, slotId: input.slotId,
+        after: extending ? row.end_at : null });
+      const excludeId = extending ? null : id;
+      for (const { startAt } of slots) {
+        const [seat] = await repo.readSeats(tx, { spaceId, seatId, startAt, userId: actor.id, now, excludeId });
+        if (!seat || seat.reason === 'INACTIVE') throw new AppError(404, 'NOT_FOUND', 'Ghế không còn hoạt động.');
+        if (seat.reason === 'PAST') throw new AppError(400, 'INVALID_TIME', 'Khung giờ đã bắt đầu.');
+        if (seat.reason === 'MAINTENANCE') throw new AppError(409, 'MAINTENANCE_BLOCKED', 'Ghế đang bảo trì.');
+        if (seat.reason === 'STUDENT_SLOT_CONFLICT') throw studentConflict();
+        if (!seat.available) throw seatConflict();
+      }
+      if (await repo.usedHours(tx, actor.id, date, excludeId) + hours > CONFIG.MAX_DAILY_HOURS)
+        throw new AppError(409, 'DAILY_LIMIT', 'Vượt hạn mức ' + CONFIG.MAX_DAILY_HOURS + ' giờ trong ngày.');
+      if (extending && await repo.waitingPriority(tx, row, slots, now))
+        throw new AppError(409, 'WAITLIST_PRIORITY', 'Khung giờ này được ưu tiên cho người đang chờ.');
+      const before = row && repo.toBooking(row);
+      let first = before;
+      if (!id) first = await repo.insertBooking(tx, { seatId, userId: actor.id, ...slots.shift(), now });
+      else if (!extending) first = await repo.moveFirstSlot(tx, id, seatId, slots.shift(), now);
+      const booking = await repo.appendSlots(tx, first, slots, now);
+      await repo.recordChange(tx, actor, action, before, booking, now);
+      return booking;
     });
   } catch (error) {
     if (error.code === '23505') {
@@ -47,7 +89,7 @@ export async function createBooking({ seatId, slotId, date }, actor, options = {
   }
 }
 
-export async function getAvailability({ spaceId, slotId, date }, actor, options = {}) {
+export async function getAvailability({ spaceId, slotId, date, hours = 1, excludeId }, actor, options = {}) {
   requireActor(actor, ROLE.STUDENT);
   checkDate(date, clock(options));
   if (!options.tx && !options.alreadySynced) await syncDueBookings(options);
@@ -56,9 +98,18 @@ export async function getAvailability({ spaceId, slotId, date }, actor, options 
     await verifyUser(tx, actor);
     const now = clock(options);
     checkDate(date, now);
-    const slot = await repo.readSlot(tx, { spaceId, slotId, date });
-    const seats = await repo.readSeats(tx, { spaceId, startAt: slot.startAt, userId: actor.id, now });
-    return { spaceId, slotId, date, ...slot, seats };
+    if (excludeId) editable(await repo.findBooking(tx, { bookingId: excludeId }), actor, now);
+    const slots = await repo.readRange(tx, { spaceId, slotId, date, hours });
+    const usedHours = await repo.usedHours(tx, actor.id, date, excludeId);
+    const bySeat = new Map();
+    for (const { startAt } of slots) {
+      const seats = await repo.readSeats(tx, { spaceId, startAt, userId: actor.id, now, excludeId });
+      for (const seat of seats) {
+        if (bySeat.get(seat.seatId)?.available !== false) bySeat.set(seat.seatId, seat);
+      }
+    }
+    return { spaceId, slotId, date, usedHours, startAt: slots[0].startAt,
+      endAt: slots.at(-1).endAt, seats: [...bySeat.values()] };
   });
 }
 
@@ -78,6 +129,7 @@ export async function transitionBooking(command, actor, options = {}) {
     const row = await repo.findBooking(tx, { bookingId: ref.id });
     if (!row || (action === A.CANCEL && row.user_id !== actor.id)) throw missing();
     const now = clock(options);
+    if (row.seat_id !== ref.seat_id || +row.start_at !== +ref.start_at || +row.end_at !== +ref.end_at) throw invalidState();
     const due = dueAction(row, now);
     const effective = !rule.system && due ? due : action;
     const status = nextStatus(row, effective, now);
@@ -88,6 +140,7 @@ export async function transitionBooking(command, actor, options = {}) {
       checkedInAt: effective === A.CHECK_IN ? now : null,
       checkedOutAt: effective === A.COMPLETE ? row.end_at : effective === A.CHECK_OUT ? now : null,
     });
+    await repo.recordChange(tx, actor, effective, repo.toBooking(row), booking, now);
     return { booking, autoClosed: effective !== action };
   });
   // Commit the due transition before reporting a late action. A caller-owned tx controls its own rollback.

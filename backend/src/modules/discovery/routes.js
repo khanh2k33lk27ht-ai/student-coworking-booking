@@ -21,8 +21,7 @@ export function createHandlers({ service = createDiscoveryService() } = {}) {
       const availability = await service.getAvailability(
         {
           spaceId: req.validated.path.id,
-          date: req.validated.query.date,
-          slotId: req.validated.query.slotId,
+          ...req.validated.query,
         },
         req.user
       );

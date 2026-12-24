@@ -12,7 +12,7 @@ import { requireRoles } from '../../middleware/auth.js';
 import { requireTrustedOrigin } from '../../middleware/origin.js';
 import { createBookingHandler } from './routes.js';
 import { checkDate, validateCommand } from './rules.js';
-import { createBooking, getAvailability, transitionBooking, syncDueBookings } from './service.js';
+import { extendReservation, rescheduleReservation, createBooking, getAvailability, transitionBooking, syncDueBookings } from './service.js';
 import { BOOKING_ACTION as A, BOOKING_STATUS as S, ROLE, CONFIG } from '../../../../contracts/domain.js';
 
 const student = { id: 1, role: ROLE.STUDENT, isActive: true };
@@ -67,7 +67,7 @@ test('BookingService PostgreSQL', { skip: !url && 'Set TV4_TEST_DATABASE_URL to 
   process.env.DATABASE_URL = local.href;
   const pool = getPool();
   assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name, schema);
-  for (const path of ['migrations/001_initial.sql', 'seeds/001_resources.sql'])
+  for (const path of ['migrations/001_initial.sql', 'migrations/002_nv01.sql', 'seeds/001_resources.sql'])
     await pool.query(await readFile(new URL('../../../../database/' + path, import.meta.url), 'utf8'));
   await pool.query(`
     INSERT INTO users(email,full_name,password_hash,role) VALUES
@@ -83,7 +83,120 @@ test('BookingService PostgreSQL', { skip: !url && 'Set TV4_TEST_DATABASE_URL to 
   assert.ok(second);
   const state = async b => (await pool.query('SELECT * FROM bookings WHERE id=$1', [b.id])).rows[0];
   t.beforeEach(async () => {
-    await pool.query('DELETE FROM maintenance_blocks; DELETE FROM bookings');
+    await pool.query('DELETE FROM waitlists; DELETE FROM maintenance_blocks; DELETE FROM bookings');
+  });
+
+  await t.test('AC01.1–3 one aggregate, racing ranges and blocked middle slot', async () => {
+    const range = { ...input, hours: 3 };
+    const results = await Promise.allSettled([student, other].map(actor => createBooking(range, actor)));
+    const [winner] = results.filter(r => r.status === 'fulfilled');
+    assert.equal(results.filter(r => r.reason?.status === 409).length, 1);
+    assert.equal(winner.value.slots.length, 3);
+    assert.equal((await pool.query('SELECT * FROM reservations')).rowCount, 1);
+    assert.equal((await pool.query('SELECT * FROM bookings')).rowCount, 3);
+    await change(winner.value, A.CANCEL, winner.value.userId === student.id ? student : other);
+    const middle = winner.value.slots[1];
+    await pool.query(`INSERT INTO maintenance_blocks(seat_id,start_at,end_at,reason,created_by)
+      VALUES(1,$1,$2,'test',3)`, [middle.startAt, middle.endAt]);
+    await assert.rejects(createBooking(range, student), { code: 'MAINTENANCE_BLOCKED' });
+    assert.equal((await getAvailability({ ...query, hours: 3 }, student)).seats[0].available, false);
+    assert.equal((await pool.query('SELECT * FROM bookings')).rowCount, 3);
+  });
+
+  await t.test('AC01.4,6 extension, waiting priority, one check-in and early checkout', async () => {
+    const order = await createBooking({ ...input, hours: 2 }, student);
+    await change(order, A.APPROVE, admin);
+    await scan(order, A.CHECK_IN, 0);
+    await pool.query(`INSERT INTO waitlists(user_id,space_id,start_at,end_at)
+      VALUES (2,1,$1,$1::timestamptz + interval '1 hour')`, [order.endAt]);
+    const extend = hours => extendReservation(order.id, { hours }, student, at(order, 65));
+    await assert.rejects(extend(1), { code: 'WAITLIST_PRIORITY' });
+    await pool.query("UPDATE waitlists SET status='CANCELLED'");
+    await assert.rejects(extend(3), { code: 'INVALID_SLOT' });
+    const longer = await extend(2);
+    assert.equal(longer.code, order.code);
+    assert.equal(longer.slots.length, 4);
+    assert.equal((await syncDueBookings(at(order, 135))).completed, 0);
+    const done = await scan(order, A.CHECK_OUT, 136);
+    assert.deepEqual(done.slots.map(s => s.status), ['COMPLETED','COMPLETED','COMPLETED','CANCELLED']);
+    await createBooking({ ...input, slotId: 4 }, other, at(order, 140));
+  });
+
+  await t.test('AC01.5 conflict, injected rollback, self overlap and reapproval', async () => {
+    const order = await createBooking({ ...input, hours: 3 }, student);
+    await change(order, A.APPROVE, admin);
+    await createBooking({ ...input, slotId: 4 }, other);
+    const move = (hours, options) => rescheduleReservation(order.id, { ...input, slotId: 2, hours }, student, options);
+    await assert.rejects(move(3), { status: 409 });
+    await assert.rejects(withTransaction(async tx => {
+      await move(2, { tx });
+      throw new Error('rollback');
+    }), /rollback/);
+    assert.equal((await state(order)).status, S.CONFIRMED);
+    assert.equal((await state(order)).slot_id, 1);
+    const moved = await move(2);
+    assert.equal(moved.code, order.code);
+    assert.equal(moved.status, S.PENDING);
+    assert.equal((await pool.query("SELECT * FROM booking_history WHERE action='RESCHEDULE'")).rowCount, 1);
+  });
+
+  await t.test('AC01.7 session deadlines and daily limit across spaces', async () => {
+    const order = await createBooking({ ...input, hours: 4 }, student);
+    await change(order, A.APPROVE, admin);
+    await createBooking({ ...input, slotId: 5, hours: 2 }, student);
+    await assert.rejects(createBooking({ ...input, ...second, slotId: second.slotId + 6 }, student),
+      { code: 'DAILY_LIMIT' });
+    await assert.rejects(scan(order, A.CHECK_IN, 15), { status: 409 });
+    assert.equal((await state(order)).status, S.NO_SHOW);
+    const next = await createBooking({ ...input, slotId: 2, hours: 3 }, other, at(order, 16));
+    await change(next, A.APPROVE, admin);
+    await scan(next, A.CHECK_IN, 14);
+    assert.equal((await syncDueBookings(at(next, 179))).completed, 0);
+    assert.equal((await syncDueBookings(at(next, 180))).completed, 1);
+  });
+
+  await t.test('NV01 opposing room moves lock resources in the same order', async () => {
+    const left = await createBooking({ ...input, hours: 2 }, student);
+    const right = await createBooking({ ...input, ...second, hours: 2 }, other);
+    const moves = await Promise.allSettled([
+      rescheduleReservation(left.id, { ...input, ...second, hours: 2 }, student),
+      rescheduleReservation(right.id, { ...input, hours: 2 }, other),
+    ]);
+    assert.deepEqual(moves.map(r => r.reason?.code), ['SEAT_UNAVAILABLE', 'SEAT_UNAVAILABLE']);
+    const moved = await rescheduleReservation(left.id,
+      { ...input, ...second, slotId: second.slotId + 2, hours: 2 }, student);
+    assert.equal(moved.spaceId, right.spaceId);
+    assert.equal(moved.code, left.code);
+  });
+
+  await t.test('NV01 HELD consumes quota and blocks seat, concurrent daily cap across rooms', async () => {
+    const slot = await getAvailability(query, student);
+    await pool.query(`INSERT INTO bookings(code,user_id,seat_id,slot_id,start_at,end_at,status)
+      VALUES ('BK-0000000001',1,1,1,$1,$2,'HELD')`, [slot.startAt, slot.endAt]);
+    await assert.rejects(createBooking(input, other), { code: 'SEAT_UNAVAILABLE' });
+    const results = await Promise.allSettled([
+      createBooking({ ...input, slotId: 2, hours: 3 }, student),
+      createBooking({ ...input, ...second, slotId: second.slotId + 4, hours: 3 }, student),
+    ]);
+    assert.equal(results.filter(r => r.reason?.code === 'DAILY_LIMIT').length, 1);
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
+  });
+
+  await t.test('NV01 extension vs another user, original range survives a loss', async () => {
+    const order = await createBooking({ ...input, hours: 2 }, student);
+    await change(order, A.APPROVE, admin);
+    await scan(order, A.CHECK_IN, 1);
+    const options = at(order, 15);
+    const [extended, fresh] = await Promise.allSettled([
+      extendReservation(order.id, { hours: 2 }, student, options),
+      createBooking({ ...input, slotId: 3, hours: 2 }, other, options),
+    ]);
+    assert.equal((extended.reason ?? fresh.reason).code, 'SEAT_UNAVAILABLE');
+    const { rows } = await pool.query('SELECT * FROM reservations WHERE id=$1', [order.id]);
+    assert.equal(rows[0].slots.length, extended.value ? 4 : 2);
+    assert.equal(rows[0].status, S.IN_USE);
+    await assert.rejects(extendReservation(order.id, { hours: 1 }, student, at(order, 240)),
+      { code: 'INVALID_STATE' });
   });
 
   // Test-only users bound to separate endpoints. Production router keeps TV1 auth untouched.

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { CONFIG } from '../../../../contracts/domain.js';
+import { Link, useNavigate } from 'react-router-dom';
 import { Alert, EmptyState, ErrorState, Field, LoadingState } from '../../components/UiPrimitives.jsx';
 import { request } from '../../services/api.js';
 import {
@@ -14,6 +15,7 @@ import {
 
 export default function SpaceDetailPanel({
   spaceId,
+  editId, duration, setDuration,
   initialDate,
   initialStartLocal,
   initialSlotId,
@@ -24,6 +26,17 @@ export default function SpaceDetailPanel({
   const navigate = useNavigate();
   const dateBounds = useMemo(() => getBookingDateBounds(), []);
   const pendingSlotRef = useRef({ slotId: initialSlotId, startLocal: initialStartLocal, forSpaceId: spaceId });
+
+  const [current, setCurrent] = useState(null);
+  useEffect(() => {
+    if (!editId) return;
+    const controller = new AbortController();
+    request('getMyBooking', { path: { id: editId }, signal: controller.signal })
+      .then(({ data }) => {
+        setCurrent(data);
+      }).catch(() => setCurrent(null));
+    return () => controller.abort();
+  }, [editId]);
 
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -120,9 +133,20 @@ export default function SpaceDetailPanel({
     }
   }, [spaceId, date, slotId, onSelectionStateChange]);
 
-  // Load seat availability strictly via TV3 -> TV4 getAvailability API.
+  const choices = useMemo(() => {
+    const slots = detail?.slots || [];
+    const start = slots.findIndex(s => s.id === slotId);
+    if (start < 0) return [];
+    const range = slots.slice(start, start + CONFIG.MAX_SESSION_HOURS);
+    const gap = range.findIndex((s, i) => i > 0 && range[i-1].endLocal !== s.startLocal);
+    return gap < 0 ? range : range.slice(0, gap);
+  }, [detail, slotId]);
+  const hours = duration <= choices.length ? duration : 0;
+  const endLocal = choices[hours-1]?.endLocal;
+  const overLimit = (availability?.usedHours ?? 0) + hours > CONFIG.MAX_DAILY_HOURS;
+
   useEffect(() => {
-    if (!spaceId || !slotId || !isDateInBookingWindow(date)) {
+    if (!spaceId || !slotId || !hours || !isDateInBookingWindow(date)) {
       setAvailability(null);
       setSelectedSeatId(null);
       return undefined;
@@ -134,7 +158,7 @@ export default function SpaceDetailPanel({
 
     request('getAvailability', {
       path: { id: spaceId },
-      query: { date, slotId },
+      query: { date, slotId, hours, ...(editId && { excludeId: editId }) },
       signal: controller.signal,
     })
       .then(({ data }) => {
@@ -156,14 +180,14 @@ export default function SpaceDetailPanel({
       });
 
     return () => controller.abort();
-  }, [spaceId, date, slotId, reloadTick]);
+  }, [spaceId, date, slotId, hours, editId, reloadTick]);
 
   const activeSlot = useMemo(
     () => detail?.slots?.find((s) => s.id === slotId) || null,
     [detail, slotId]
   );
 
-  const desks = useMemo(() => groupSeatsByDesk(availability?.seats || []), [availability]);
+  const desks = useMemo(() => groupSeatsByDesk(overLimit ? [] : availability?.seats.filter(s => s.available) || []), [availability, overLimit]);
   const selectedSeat = useMemo(
     () => availability?.seats?.find((s) => s.seatId === selectedSeatId && s.available) || null,
     [availability, selectedSeatId]
@@ -173,16 +197,10 @@ export default function SpaceDetailPanel({
     () => (availability?.seats || []).filter((s) => s.available).length,
     [availability]
   );
-  const totalSeats = availability?.seats?.length || 0;
   const hasStudentConflict = useMemo(
     () => (availability?.seats || []).some((s) => s.reason === 'STUDENT_SLOT_CONFLICT'),
     [availability]
   );
-
-  const extraLegendReasons = useMemo(() => {
-    const reasons = new Set((availability?.seats || []).map((s) => s.reason));
-    return ['STUDENT_SLOT_CONFLICT', 'PAST', 'INACTIVE'].filter((r) => reasons.has(r));
-  }, [availability]);
 
   const handleRefresh = useCallback(() => {
     onClearConflict?.();
@@ -197,7 +215,7 @@ export default function SpaceDetailPanel({
       date,
       spaceId: detail.space.id,
     });
-    navigate(url, {
+    navigate(url + '&hours=' + hours + (editId ? '&edit=' + editId : ''), {
       state: {
         seatId: selectedSeat.seatId,
         seatCode: selectedSeat.seatCode,
@@ -205,7 +223,7 @@ export default function SpaceDetailPanel({
         deskCode: selectedSeat.deskCode,
         slotId: activeSlot.id,
         startLocal: activeSlot.startLocal,
-        endLocal: activeSlot.endLocal,
+        endLocal, hours, current,
         startAt: availability?.startAt || null,
         endAt: availability?.endAt || null,
         date,
@@ -291,6 +309,12 @@ export default function SpaceDetailPanel({
         </Alert>
       )}
 
+      {editId && <Alert tone="warning" title="Đổi lịch · Cần duyệt lại">
+        {current && <p>{current.code} · {current.spaceName} · Bàn {current.deskCode}, ghế {current.seatCode}
+          {' · '}{new Date(current.startAt).toLocaleString('vi-VN', { timeZone: CONFIG.TIME_ZONE })}
+          {' – '}{new Date(current.endAt).toLocaleTimeString('vi-VN', { timeZone: CONFIG.TIME_ZONE, hour: '2-digit', minute: '2-digit' })}</p>}
+        <Link to="/student/bookings">Giữ lịch cũ</Link>
+      </Alert>}
       {!slots.length ? (
         <EmptyState
           title="Chưa có khung giờ hoạt động"
@@ -320,7 +344,7 @@ export default function SpaceDetailPanel({
             </Field>
 
             <div className="ss-field">
-              <label>Khung giờ (60 phút)</label>
+              <label>Giờ bắt đầu</label>
               <div className="disc-slots" role="group" aria-label="Chọn khung giờ">
                 {slots.map((slot) => (
                   <button
@@ -334,20 +358,29 @@ export default function SpaceDetailPanel({
                       onClearConflict?.();
                     }}
                   >
-                    {slot.startLocal} – {slot.endLocal}
+                    {slot.startLocal}
                   </button>
                 ))}
               </div>
             </div>
           </div>
 
+          <Field label="Giờ kết thúc" htmlFor="disc-end">
+            <select className="ss-input" id="disc-end" value={hours}
+              onChange={e => { setDuration(Number(e.target.value)); setSelectedSeatId(null); }}>
+              {!hours && <option value={0}>Không đủ {duration} giờ liên tiếp</option>}
+              {choices.map((slot, i) => <option key={slot.id} value={i+1}>{slot.endLocal} · {i+1} giờ</option>)}
+            </select>
+          </Field>
+          {availability && <p role="status">Đã dùng hoặc giữ {availability.usedHours} giờ · Sau khi đặt
+            {' '}{availability.usedHours + hours}/{CONFIG.MAX_DAILY_HOURS} giờ trong ngày · Tối đa {CONFIG.MAX_SESSION_HOURS} giờ/đơn</p>}
           <div className="disc-seat-section">
             <div className="disc-seat-head">
               <div>
                 <h3>Chọn ghế</h3>
                 <p className="disc-seat-summary">
-                  {activeSlot ? `${formatDateVi(date)} · ${activeSlot.startLocal} – ${activeSlot.endLocal}` : 'Chọn khung giờ'}
-                  {availability && ` · ${availableCount}/${totalSeats} ghế còn trống`}
+                  {activeSlot ? `${formatDateVi(date)} · ${activeSlot.startLocal} – ${endLocal}` : 'Chọn khung giờ'}
+                  {availability && ` · ${availableCount} ghế còn trống`}
                 </p>
               </div>
               <button
@@ -370,7 +403,7 @@ export default function SpaceDetailPanel({
               <Alert tone="error" title="Ngày không hợp lệ">
                 Vui lòng chọn ngày từ {formatDateVi(dateBounds.min)} đến {formatDateVi(dateBounds.max)}.
               </Alert>
-            ) : availLoading ? (
+            ) : !hours ? <Alert tone="warning" title="Không đủ giờ liên tiếp">Chọn giờ bắt đầu sớm hơn hoặc giảm thời lượng.</Alert> : availLoading ? (
               <LoadingState label="Đang kiểm tra trạng thái ghế…" />
             ) : availError ? (
               <ErrorState
@@ -379,9 +412,9 @@ export default function SpaceDetailPanel({
                 code={availError.code}
                 onRetry={handleRefresh}
               />
-            ) : desks.length === 0 ? (
+            ) : overLimit ? <Alert tone="warning" title="Vượt hạn mức ngày">Hãy chọn khoảng ngắn hơn hoặc ngày khác.</Alert> : desks.length === 0 ? (
               <EmptyState
-                title="Chưa có ghế trong không gian này"
+                title="Không có ghế trống suốt khoảng giờ đã chọn"
                 description="Vui lòng chọn không gian khác hoặc quay lại sau."
               />
             ) : (
@@ -418,25 +451,12 @@ export default function SpaceDetailPanel({
                   ))}
                 </div>
 
-                <div className="disc-legend" aria-label="Chú thích trạng thái ghế">
-                  <span className="disc-legend-item"><i className="disc-swatch available" />Còn trống</span>
-                  <span className="disc-legend-item"><i className="disc-swatch selected" />Đang chọn</span>
-                  <span className="disc-legend-item"><i className="disc-swatch booked" />Đã giữ</span>
-                  <span className="disc-legend-item"><i className="disc-swatch maintenance" />Bảo trì</span>
-                  {extraLegendReasons.map((reason) => (
-                    <span key={reason} className="disc-legend-item">
-                      <i className={`disc-swatch ${SEAT_REASON_META[reason].cls}`} />
-                      {SEAT_REASON_META[reason].label}
-                    </span>
-                  ))}
-                </div>
-
                 <div className="disc-selection-bar">
                   <div className="disc-selection-text">
                     {selectedSeat && activeSlot ? (
                       <>
                         Đã chọn <strong>Bàn {selectedSeat.deskCode}, ghế {selectedSeat.seatCode}</strong> ({formatDateVi(date)} ·{' '}
-                        {activeSlot.startLocal} – {activeSlot.endLocal})
+                        {activeSlot.startLocal} – {endLocal})
                       </>
                     ) : (
                       <span className="ss-muted">Chọn một ghế còn trống để tiếp tục bước xác nhận đặt chỗ.</span>
@@ -445,7 +465,7 @@ export default function SpaceDetailPanel({
                   <button
                     type="button"
                     className="ss-btn ss-btn-primary"
-                    disabled={!selectedSeat || !activeSlot || availLoading}
+                    disabled={!selectedSeat || !activeSlot || !hours || availLoading || overLimit || (editId && !current)}
                     onClick={handleContinue}
                   >
                     Tiếp tục →

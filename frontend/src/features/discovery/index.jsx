@@ -19,6 +19,7 @@ import {
   getBookingDateBounds,
   isDateInBookingWindow,
 } from './utils.js';
+import { CONFIG } from '../../../../contracts/domain.js';
 import './discovery.css';
 
 const PAGE_LIMIT = 10;
@@ -26,6 +27,11 @@ const PAGE_LIMIT = 10;
 export default function DiscoveryPage() {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const editId = Number(searchParams.get('edit')) || null;
+  const [duration, setDuration] = useState(() => {
+    const n = Number(searchParams.get('hours'));
+    return Number.isInteger(n) && n > 0 && n <= CONFIG.MAX_SESSION_HOURS ? n : 1;
+  });
   const detailRef = useRef(null);
   const dateBounds = useMemo(() => getBookingDateBounds(), []);
 
@@ -83,10 +89,14 @@ export default function DiscoveryPage() {
     if (filterDate && startLocal) {
       query.date = filterDate;
       query.startLocal = startLocal;
-      if (onlyAvailable) query.onlyAvailable = true;
+      if (onlyAvailable) {
+        query.onlyAvailable = true;
+        query.hours = duration;
+        if (editId) query.excludeId = editId;
+      }
     }
     return query;
-  }, [page, appliedQ, amenityId, filterDate, startLocal, onlyAvailable]);
+  }, [page, appliedQ, amenityId, filterDate, startLocal, onlyAvailable, duration, editId]);
 
   // Fetch space list whenever active query changes.
   useEffect(() => {
@@ -165,9 +175,11 @@ export default function DiscoveryPage() {
     if (onlyAvailable) next.set('onlyAvailable', 'true');
     if (page > 1) next.set('page', String(page));
     if (selectedSpaceId) next.set('spaceId', String(selectedSpaceId));
+    if (duration > 1) next.set('hours', String(duration));
+    if (editId) next.set('edit', String(editId));
     if (detailSlotId) next.set('slotId', String(detailSlotId));
     setSearchParams(next, { replace: true });
-  }, [appliedQ, amenityId, filterDate, detailDate, startLocal, onlyAvailable, page, selectedSpaceId, detailSlotId, setSearchParams]);
+  }, [appliedQ, amenityId, filterDate, detailDate, startLocal, onlyAvailable, page, selectedSpaceId, detailSlotId, editId, duration, setSearchParams]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -201,6 +213,7 @@ export default function DiscoveryPage() {
     setFilterDate('');
     setStartLocal('');
     setOnlyAvailable(false);
+    setDuration(1);
     setDetailDate('');
     setFilterError('');
     setPage(1);
@@ -318,6 +331,15 @@ export default function DiscoveryPage() {
             ))}
           </div>
 
+          <label>Thời lượng
+            <select className="ss-select" value={duration} onChange={event => {
+              setDuration(Number(event.target.value));
+              setPage(1);
+            }}>
+              {Array.from({ length: CONFIG.MAX_SESSION_HOURS }, (_, i) =>
+                <option key={i} value={i+1}>{i+1} giờ</option>)}
+            </select>
+          </label>
           <label className="disc-check">
             <input
               type="checkbox"
@@ -382,7 +404,7 @@ export default function DiscoveryPage() {
         </section>
 
         <div ref={detailRef}>
-          <SpaceDetailPanel
+          <SpaceDetailPanel editId={editId} duration={duration} setDuration={setDuration}
             spaceId={selectedSpaceId}
             initialDate={filterDate || detailDate || undefined}
             initialStartLocal={startLocal || undefined}
