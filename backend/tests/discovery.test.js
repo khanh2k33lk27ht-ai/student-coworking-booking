@@ -1,11 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import express from 'express';
+import pg from 'pg';
+import { createApp } from '../src/app.js';
+import { closePool, getPool } from '../src/config/database.js';
 import { AppError } from '../src/http/respond.js';
 import { makeRouter } from '../src/http/router.js';
 import { errorHandler } from '../src/middleware/errors.js';
 import { validateOperation, validateResponseExample } from '../src/http/validation.js';
 import { requireRoles } from '../src/middleware/auth.js';
+import { hashPassword } from '../src/modules/accounts/password.js';
 import {
   buildBookingHandoffUrl,
   deriveStartLocalOptions,
@@ -333,11 +339,11 @@ test('discovery handlers enforce OpenAPI validation, student-only access, and re
     }),
   });
 
-  // Real makeRouter must fail closed when TV1 requireAuth is unimplemented (501 AUTH_NOT_IMPLEMENTED).
+  // Real makeRouter must fail closed without a session (401 UNAUTHENTICATED with TV1 auth active).
   await withApp(express().use('/api/v1', makeRouter('discovery', handlers)).use(errorHandler), async (base) => {
     const r = await fetch(base + '/api/v1/spaces');
-    assert.equal(r.status, 501);
-    assert.equal((await r.json()).code, 'AUTH_NOT_IMPLEMENTED');
+    assert.equal(r.status, 401);
+    assert.equal((await r.json()).code, 'UNAUTHENTICATED');
   });
 
   // Direct handler execution tests with OpenAPI validator output shape.
@@ -366,14 +372,18 @@ test('discovery handlers enforce OpenAPI validation, student-only access, and re
   assert.equal(r3.out.statusCode, 200);
   assert.equal(validateResponseExample('getAvailability', 200, r3.out.body), true);
 
-  // ADMIN must be denied with 403 FORBIDDEN on student-only discovery routes.
-  const roleGuard = requireRoles(['STUDENT']);
-  let nextCalled = false;
-  const adminRes = makeRes();
-  roleGuard({ user: { id: 1, role: 'ADMIN', isActive: true } }, adminRes, () => { nextCalled = true; });
-  assert.equal(nextCalled, false);
-  assert.equal(adminRes.out.statusCode, 403);
-  assert.equal(adminRes.out.body.code, 'FORBIDDEN');
+  // ADMIN must be denied with 403 FORBIDDEN on student-only discovery routes (via Express errorHandler).
+  const guardApp = express();
+  guardApp.get('/check', (req, _res, next) => {
+    req.user = { id: 1, role: 'ADMIN', isActive: true };
+    next();
+  }, requireRoles(['STUDENT']), (_req, res) => res.json({ data: 'ok' }));
+  guardApp.use(errorHandler);
+  await withApp(guardApp, async (base) => {
+    const r = await fetch(base + '/check');
+    assert.equal(r.status, 403);
+    assert.equal((await r.json()).code, 'FORBIDDEN');
+  });
 });
 
 test('OpenAPI parameter validation rejects bad discovery queries and paths', () => {
@@ -407,4 +417,268 @@ test('frontend discovery utils handle desk grouping, handoff URL, hours, dates, 
   assert.deepEqual(grouped[0].seats.map((s) => s.seatCode), ['G01', 'G03']);
   assert.match(describeDiscoveryError({ code: 'SEAT_UNAVAILABLE' }), /409/);
   assert.match(describeDiscoveryError({ code: 'NOT_IMPLEMENTED' }), /501/);
+});
+
+const PG_URL = process.env.TV3_TEST_DATABASE_URL;
+const APP_ORIGIN = 'http://localhost:5173';
+const restoreEnv = (key, value) => {
+  if (value === undefined) delete process.env[key];
+  else process.env[key] = value;
+};
+
+test('TC-TV3-12..14 integration: real Express + TV1 auth + TV2 seed + TV4 availability + TV7 maintenance on PostgreSQL', {
+  skip: !PG_URL && 'Set TV3_TEST_DATABASE_URL for PostgreSQL integration tests',
+}, async (t) => {
+  const schema = 'tv3_' + randomUUID().replaceAll('-', '');
+  const adminDb = new pg.Client({ connectionString: PG_URL });
+  await adminDb.connect();
+  const saved = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    APP_ORIGIN: process.env.APP_ORIGIN,
+    JWT_SECRET: process.env.JWT_SECRET,
+  };
+
+  t.after(async () => {
+    await closePool();
+    for (const [k, v] of Object.entries(saved)) restoreEnv(k, v);
+    try { await adminDb.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`); }
+    finally { await adminDb.end(); }
+  });
+
+  await adminDb.query(`CREATE SCHEMA ${schema}`);
+  const localUrl = new URL(PG_URL);
+  localUrl.searchParams.set('options', `-c search_path=${schema}`);
+  process.env.DATABASE_URL = localUrl.href;
+  process.env.APP_ORIGIN = APP_ORIGIN;
+  process.env.JWT_SECRET = randomBytes(32).toString('hex');
+
+  const pool = getPool();
+  const migrationSql = await readFile(new URL('../../database/migrations/001_initial.sql', import.meta.url), 'utf8');
+  const seedSql = await readFile(new URL('../../database/seeds/001_resources.sql', import.meta.url), 'utf8');
+  await pool.query(migrationSql);
+  await pool.query(seedSql);
+
+  const testPwd = 'TestPass123!';
+  const pwdHash = await hashPassword(testPwd);
+  const { rows: [adminUser] } = await pool.query(
+    `INSERT INTO users(email, password_hash, full_name, role) VALUES ($1,$2,$3,'ADMIN') RETURNING id`,
+    ['admin.tv3@example.invalid', pwdHash, 'Admin TV3']
+  );
+  const { rows: [student1] } = await pool.query(
+    `INSERT INTO users(email, password_hash, full_name, role) VALUES ($1,$2,$3,'STUDENT') RETURNING id`,
+    ['sv1.tv3@example.invalid', pwdHash, 'Sinh vien 1']
+  );
+  const { rows: [student2] } = await pool.query(
+    `INSERT INTO users(email, password_hash, full_name, role) VALUES ($1,$2,$3,'STUDENT') RETURNING id`,
+    ['sv2.tv3@example.invalid', pwdHash, 'Sinh vien 2']
+  );
+  assert.ok(adminUser.id && student1.id && student2.id);
+
+  const tomorrow = addLocalDays(getLocalToday(), 1);
+
+  await withApp(createApp(), async (base) => {
+    const api = async (path, { method = 'GET', cookie, body } = {}) => {
+      const headers = {};
+      if (method !== 'GET') headers.Origin = APP_ORIGIN;
+      if (cookie) headers.Cookie = cookie;
+      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      const res = await fetch(base + '/api/v1' + path, {
+        method,
+        headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      const json = await res.json();
+      const setCookie = res.headers.get('set-cookie');
+      return { status: res.status, json, cookie: setCookie ? setCookie.split(';')[0] : null };
+    };
+
+    const loginAs = async (email) => {
+      const r = await api('/auth/login', { method: 'POST', body: { email, password: testPwd } });
+      assert.equal(r.status, 200);
+      assert.ok(r.cookie);
+      return r.cookie;
+    };
+
+    const adminCookie = await loginAs('admin.tv3@example.invalid');
+    const sv1Cookie = await loginAs('sv1.tv3@example.invalid');
+    const sv2Cookie = await loginAs('sv2.tv3@example.invalid');
+
+    // TC-TV3-12: Unauthenticated 401, ADMIN 403, disabled/revoked STUDENT 401
+    const unauth = await api('/spaces');
+    assert.equal(unauth.status, 401);
+    assert.equal(unauth.json.code, 'UNAUTHENTICATED');
+
+    const adminSpaces = await api('/spaces', { cookie: adminCookie });
+    assert.equal(adminSpaces.status, 403);
+    assert.equal(adminSpaces.json.code, 'FORBIDDEN');
+
+    const adminDetail = await api('/spaces/1', { cookie: adminCookie });
+    assert.equal(adminDetail.status, 403);
+
+    const adminAvail = await api(`/spaces/1/availability?date=${tomorrow}&slotId=1`, { cookie: adminCookie });
+    assert.equal(adminAvail.status, 403);
+
+    // TC-TV3-13: Active spaces, inactive filtered out, q / amenityId / date+startLocal / onlyAvailable
+    const inactiveSpace = await api('/admin/spaces', {
+      method: 'POST',
+      cookie: adminCookie,
+      body: { name: 'Phòng Ngừng Hoạt Động', location: 'Tầng 9', opensAt: '08:00', closesAt: '18:00' },
+    });
+    assert.equal(inactiveSpace.status, 201);
+    const inactiveId = inactiveSpace.json.data.id;
+    const disableRes = await api(`/admin/spaces/${inactiveId}`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { isActive: false },
+    });
+    assert.equal(disableRes.status, 200);
+
+    const listAll = await api('/spaces', { cookie: sv1Cookie });
+    assert.equal(listAll.status, 200);
+    assert.equal(validateResponseExample('listSpaces', 200, listAll.json), true);
+    assert.equal(listAll.json.meta.total, 2);
+    assert.deepEqual(listAll.json.data.map((s) => s.name), ['Không gian mẫu A', 'Phòng học B']);
+
+    const getInactive = await api(`/spaces/${inactiveId}`, { cookie: sv1Cookie });
+    assert.equal(getInactive.status, 404);
+    assert.equal(getInactive.json.code, 'NOT_FOUND');
+
+    const byKeyword = await api('/spaces?q=' + encodeURIComponent('phòng học b'), { cookie: sv1Cookie });
+    assert.equal(byKeyword.status, 200);
+    assert.equal(byKeyword.json.data.length, 1);
+    assert.equal(byKeyword.json.data[0].name, 'Phòng học B');
+
+    const spaceB = byKeyword.json.data[0];
+    const acAmenity = spaceB.amenities.find((a) => a.name === 'Điều hòa');
+    assert.ok(acAmenity);
+    const byAmenity = await api(`/spaces?amenityId=${acAmenity.id}`, { cookie: sv1Cookie });
+    assert.equal(byAmenity.status, 200);
+    assert.deepEqual(byAmenity.json.data.map((s) => s.id), [spaceB.id]);
+
+    // Fetch Space A & Space B details + slots
+    const detailA = await api('/spaces/1', { cookie: sv1Cookie });
+    assert.equal(detailA.status, 200);
+    assert.equal(validateResponseExample('getSpace', 200, detailA.json), true);
+    const slotA09 = detailA.json.data.slots.find((s) => s.startLocal === '09:00');
+    const slotA10 = detailA.json.data.slots.find((s) => s.startLocal === '10:00');
+    assert.ok(slotA09 && slotA10);
+
+    const detailB = await api(`/spaces/${spaceB.id}`, { cookie: sv1Cookie });
+    assert.equal(detailB.status, 200);
+    const slotB09 = detailB.json.data.slots.find((s) => s.startLocal === '09:00');
+    const slotB10 = detailB.json.data.slots.find((s) => s.startLocal === '10:00');
+    assert.ok(slotB09 && slotB10);
+
+    // Book all seats of Space B at 09:00 (2 seats: student1 + student2) so onlyAvailable=true excludes Space B
+    const availB09 = await api(`/spaces/${spaceB.id}/availability?date=${tomorrow}&slotId=${slotB09.id}`, { cookie: sv1Cookie });
+    assert.equal(availB09.status, 200);
+    assert.equal(availB09.json.data.seats.length, 2);
+
+    const bkB1 = await api('/bookings', {
+      method: 'POST',
+      cookie: sv2Cookie,
+      body: { seatId: availB09.json.data.seats[0].seatId, slotId: slotB09.id, date: tomorrow },
+    });
+    assert.equal(bkB1.status, 201);
+    const maintB2 = await api('/admin/maintenance', {
+      method: 'POST',
+      cookie: adminCookie,
+      body: {
+        seatId: availB09.json.data.seats[1].seatId,
+        slotId: slotB09.id,
+        date: tomorrow,
+        reason: 'Kiểm tra ổ điện TV3',
+        confirm: true,
+        expectedAffectedBookingIds: [],
+      },
+    });
+    assert.equal(maintB2.status, 201);
+
+    const onlyAvail09 = await api(`/spaces?date=${tomorrow}&startLocal=09:00&onlyAvailable=true`, { cookie: sv1Cookie });
+    assert.equal(onlyAvail09.status, 200);
+    assert.equal(validateResponseExample('listSpaces', 200, onlyAvail09.json), true);
+    assert.deepEqual(onlyAvail09.json.data.map((s) => s.id), [1]);
+
+    // TC-TV3-14: Real seat states (BOOKED PENDING/CONFIRMED, MAINTENANCE, AVAILABLE, STUDENT_SLOT_CONFLICT) & privacy
+    const availA10Init = await api(`/spaces/1/availability?date=${tomorrow}&slotId=${slotA10.id}`, { cookie: sv1Cookie });
+    assert.equal(availA10Init.status, 200);
+    const [seatG01, seatG02, seatG03] = availA10Init.json.data.seats;
+    assert.ok(seatG01 && seatG02 && seatG03);
+
+    const bkA1 = await api('/bookings', {
+      method: 'POST',
+      cookie: sv2Cookie,
+      body: { seatId: seatG01.seatId, slotId: slotA10.id, date: tomorrow },
+    });
+    assert.equal(bkA1.status, 201);
+    const approveA1 = await api(`/admin/bookings/${bkA1.json.data.id}/approve`, {
+      method: 'POST',
+      cookie: adminCookie,
+    });
+    assert.equal(approveA1.status, 200);
+
+    const maintA2 = await api('/admin/maintenance', {
+      method: 'POST',
+      cookie: adminCookie,
+      body: {
+        seatId: seatG02.seatId,
+        slotId: slotA10.id,
+        date: tomorrow,
+        reason: 'Bảo trì định kỳ',
+        confirm: true,
+        expectedAffectedBookingIds: [],
+      },
+    });
+    assert.equal(maintA2.status, 201);
+
+    const availA10Mid = await api(`/spaces/1/availability?date=${tomorrow}&slotId=${slotA10.id}`, { cookie: sv1Cookie });
+    assert.equal(availA10Mid.status, 200);
+    assert.equal(validateResponseExample('getAvailability', 200, availA10Mid.json), true);
+    const byCode = Object.fromEntries(availA10Mid.json.data.seats.map((s) => [s.seatCode, s]));
+    assert.deepEqual(
+      { G01: [byCode.G01.available, byCode.G01.reason], G02: [byCode.G02.available, byCode.G02.reason], G03: [byCode.G03.available, byCode.G03.reason] },
+      { G01: [false, 'BOOKED'], G02: [false, 'MAINTENANCE'], G03: [true, 'AVAILABLE'] }
+    );
+    // Strict privacy check: zero student2 data or booking code leaked in response payload
+    const rawAvailStr = JSON.stringify(availA10Mid.json);
+    assert.equal(rawAvailStr.includes('sv2.tv3@example.invalid'), false);
+    assert.equal(rawAvailStr.includes('Sinh vien 2'), false);
+    assert.equal(rawAvailStr.includes(bkA1.json.data.code), false);
+
+    // Student1 books Space B at 10:00 -> G03 in Space A at 10:00 becomes STUDENT_SLOT_CONFLICT
+    const availB10 = await api(`/spaces/${spaceB.id}/availability?date=${tomorrow}&slotId=${slotB10.id}`, { cookie: sv1Cookie });
+    const bkSv1 = await api('/bookings', {
+      method: 'POST',
+      cookie: sv1Cookie,
+      body: { seatId: availB10.json.data.seats[0].seatId, slotId: slotB10.id, date: tomorrow },
+    });
+    assert.equal(bkSv1.status, 201);
+
+    const availA10Conflict = await api(`/spaces/1/availability?date=${tomorrow}&slotId=${slotA10.id}`, { cookie: sv1Cookie });
+    assert.equal(availA10Conflict.status, 200);
+    const g03Conflict = availA10Conflict.json.data.seats.find((s) => s.seatCode === 'G03');
+    assert.equal(g03Conflict.available, false);
+    assert.equal(g03Conflict.reason, 'STUDENT_SLOT_CONFLICT');
+
+    // TC-TV3-12 (continued): Disabled & revoked STUDENT session denied with 401
+    const lockSv2 = await api(`/admin/users/${student2.id}/status`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { isActive: false },
+    });
+    assert.equal(lockSv2.status, 200);
+    const disabledAttempt = await api('/spaces', { cookie: sv2Cookie });
+    assert.equal(disabledAttempt.status, 401);
+    assert.equal(disabledAttempt.json.code, 'ACCOUNT_DISABLED');
+
+    const unlockSv2 = await api(`/admin/users/${student2.id}/status`, {
+      method: 'PATCH',
+      cookie: adminCookie,
+      body: { isActive: true },
+    });
+    assert.equal(unlockSv2.status, 200);
+    const revokedAttempt = await api('/spaces', { cookie: sv2Cookie });
+    assert.equal(revokedAttempt.status, 401);
+    assert.equal(revokedAttempt.json.code, 'SESSION_EXPIRED');
+  });
 });
