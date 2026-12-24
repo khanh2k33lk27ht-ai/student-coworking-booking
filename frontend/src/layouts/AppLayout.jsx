@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Notifications } from '../features/waitlist/Notifications.jsx';
 import { getPageMeta, pages } from '../app/routes.jsx';
 import { useAuth } from '../components/AuthContext.jsx';
 import { Alert } from '../components/UiPrimitives.jsx';
@@ -130,6 +131,7 @@ export default function AppLayout() {
 
         <div className="ss-content">
           {logoutError && <Alert tone="error" title={logoutError} />}
+          {user?.role === 'STUDENT' && <Notifications key={user.id} />}
           <Outlet />
         </div>
       </div>

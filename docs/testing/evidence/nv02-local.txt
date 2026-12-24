@@ -1,0 +1,200 @@
+﻿NV02 - workspace on origin/main 5d5cc5c286f35d928a9b9ed7927d51b8a07b0801
+v26.14.0 | PostgreSQL 19.0 | TV1, TV4, TV4_TEST_TV7, dashboard, E2E enabled
+
+> student-coworking-booking@0.1.0 test
+> npm run test -w backend
+
+
+> backend@0.1.0 test
+> node --test tests/*.test.js src/modules/*/*.test.js
+
+✔ session lifetime, HTTPS attributes and required server secret (4.5067ms)
+▶ accounts via production Express router and PostgreSQL
+  ✔ health, Origin, no session, schema and immutable signup role (783.9495ms)
+  ✔ login cookie, profile and logout revoke all sessions (1078.1873ms)
+  ✔ change password requires current password and a fresh login (3487.7466ms)
+  ✔ demo seed is repeatable and does not reset the admin password (3440.9231ms)
+  ✔ student denied, lock revokes sessions, filter and unlock (1612.8818ms)
+  ✔ two simultaneous admin self-locks leave one active admin (587.3091ms)
+✔ accounts via production Express router and PostgreSQL (11409.4944ms)
+✔ local midnight and inclusive seven-day limit (2.2959ms)
+✔ system-only actions, code vs ID, reason and maintenance tx (0.5798ms)
+▶ BookingService PostgreSQL
+  ✔ concurrent HTTP POST SEAT_UNAVAILABLE (134.8334ms)
+  ✔ concurrent HTTP POST STUDENT_SLOT_CONFLICT (26.3567ms)
+  ✔ availability, conflict, disabled resource, past and wrong slot (49.276ms)
+  ✔ role, session, ownership, rejection and cancellation (40.4557ms)
+  ✔ day seven, disabled user in DB and caller-owned create transaction (14.8918ms)
+  ✔ late actions persist expiry or no-show, check-in at start and manual checkout (51.9589ms)
+  ✔ sync rechecks state, exact end, no duplicate updates (46.3067ms)
+  ✔ maintenance cancellation rolls back and active block prevents rebooking (23.9849ms)
+  ✔ TV7 maintenance vs simultaneous booking (62.022ms)
+✔ BookingService PostgreSQL (898.6222ms)
+✔ TV5: listMyBookings trả đúng danh sách đơn của sinh viên và phân trang (1.6377ms)
+✔ TV5: getMyBooking trả 404 nếu đơn không tồn tại hoặc không thuộc sinh viên (0.6487ms)
+✔ TV5: cancelMyBooking gọi transitionBooking với action CANCEL (0.8361ms)
+✔ TV5: adminListBookings trả kèm thông tin sinh viên và hỗ trợ lọc (0.3948ms)
+✔ TV5: approveBooking và rejectBooking gọi transitionBooking đúng action (0.2988ms)
+✔ checkIn: đồng bộ trước, rồi transition CHECK_IN theo mã với actor từ req.user (2.0588ms)
+✔ checkOut: transition CHECK_OUT theo mã (0.3371ms)
+✔ lỗi nghiệp vụ từ service (404 sai mã, 409 sai trạng thái) được giữ nguyên để errorHandler trả đúng mã (0.6923ms)
+✔ sync lỗi tạm thời không chặn check-in (transition vẫn kiểm giờ trong transaction) (1.219ms)
+✔ service chưa triển khai: lỗi NOT_IMPLEMENTED đi tiếp, không gọi transition (0.224ms)
+✔ body chỉ nhận đúng {code} định dạng BK-XXXXXXXXXX (1.6293ms)
+✔ POST /admin/check-in và /admin/check-out: thiếu Origin 403; có Origin nhưng chưa có phiên thì không vào handler (112.048ms)
+✔ job: lượt đang chạy thì lượt sau bị bỏ qua, xong rồi chạy lại được (1.1516ms)
+✔ job: chuyển now (chỉ để test) xuống service, không truyền khi production (0.4599ms)
+✔ job: lỗi một lượt được log, không dừng; lượt sau vẫn chạy (1.6649ms)
+✔ job: service NOT_IMPLEMENTED thì log một lần và tự dừng scheduler (7.0249ms)
+✔ job: chạy đúng mỗi 60 giây, start lặp không tạo timer thứ hai, stop dừng hẳn (2.5234ms)
+✔ HTTP lifecycle starts the minute job and drains an active pass on shutdown (4.4576ms)
+✔ UI distinguishes an early arrival from an invalid booking code (0.3955ms)
+✔ registry = OpenAPI, enums match (2.0651ms)
+✔ Postman covers each v1 method and path once (2.9755ms)
+✔ operationId resolves path and query (0.8433ms)
+✔ health and unknown API on real app (64.8826ms)
+✔ all business route factories mount correct IDs (isolated stubs; remains valid after implementation) (106.5777ms)
+✔ registered protected write denied without origin or session (12.6793ms)
+✔ all body and response examples valid against OpenAPI schema (73.7833ms)
+✔ request validation rejects unexpected keys, missing values, invalid dates and coerces query/path (0.4483ms)
+✔ implemented handler gets validated body, invalid input 400 (22.2024ms)
+✔ TC01 ADMIN guard allows access and service returns Stats (isolated) (12.2123ms)
+✔ TC02 missing or disabled user denied by role guard (1.4131ms)
+✔ TC03 STUDENT denied by role guard (0.2486ms)
+✔ real HTTP route fails closed without a session (64.1104ms)
+✔ TC04–06,17–18 grouped totals, all statuses, no-show fraction, leap day and spaces (11.3564ms)
+✔ TC07 null is distinct from a zero rate (16.4897ms)
+✔ TC08 default window crosses midnight in Vietnam and year boundary (9.3567ms)
+✔ TC09 inclusive 31 days (11.5169ms)
+✔ TC10 32 days (0.8376ms)
+✔ TC11 reversed dates (0.334ms)
+✔ TC12 only from (0.198ms)
+✔ TC12 only to (0.1276ms)
+✔ TC13 invalid day (0.182ms)
+✔ TC13 invalid format (0.0883ms)
+✔ TC13 year zero (0.082ms)
+✔ TC15 nonpositive (0.1265ms)
+✔ TC15 overflow (0.122ms)
+✔ TC15 malformed (0.0807ms)
+✔ unknown query (0.1344ms)
+✔ TC14–16 normalized ID, missing space vs existing space with no bookings (8.5238ms)
+✔ TC21 await sync before reading and propagate failures (10.0713ms)
+✔ TC14–20 PostgreSQL migration, inactive space, time bounds and no duplication (260.2651ms)
+✔ time helpers follow Asia/Ho_Chi_Minh booking window and full-hour rule (2.0176ms)
+✔ repository listSpaces builds active-only parameterized SQL with escaped LIKE and maps DTO (2.2408ms)
+✔ repository getSpace filters inactive space and returns only active ordered slots (9.7129ms)
+✔ service listSpaces validates paired date/startLocal, booking window, and full hour (1.2526ms)
+✔ service listSpaces onlyAvailable syncs once, filters through TV4 getAvailability, and paginates accurately (7.7058ms)
+✔ service getAvailability sanitizes extra student fields, syncs first, and tolerates transient sync errors (14.3549ms)
+✔ service propagates 501 NOT_IMPLEMENTED from BookingService honestly (0.5701ms)
+✔ service getSpace throws 404 NOT_FOUND when inactive or missing (0.3298ms)
+✔ discovery handlers enforce OpenAPI validation, student-only access, and response envelopes (94.4657ms)
+✔ OpenAPI parameter validation rejects bad discovery queries and paths (2.2512ms)
+✔ frontend discovery utils handle desk grouping, handoff URL, hours, dates, and errors (1.8937ms)
+▶ HTTP + PostgreSQL, all v1 operations
+  ✔ E2E-01 register, discover, book, approve and attend (2773.5663ms)
+  ✔ E2E-02 concurrent HTTP requests, ownership, cancellation and rejection (217.3379ms)
+  ✔ E2E-03 scheduler expires pending, check-in boundaries, no-show and completion (157.1092ms)
+  ✔ E2E-04 maintenance impact, atomic cancellation, release, violation and statistics (231.2481ms)
+  ✔ Concurrent HTTP maintenance vs booking cannot leave overlapping holds (29.4658ms)
+  ✔ TV2 resources, disabled parents, slot history, rollback and guards (268.368ms)
+  ✔ UC05 registration detects the same email after case and whitespace normalization (666.1852ms)
+  ✔ UC06 invalid profile update leaves the previous name unchanged (16.1878ms)
+  ✔ UC07 search treats percent and underscore literally, including empty pages (35.7202ms)
+  ✔ UC08 slot from a different room fails discovery, booking and maintenance (41.3001ms)
+  ✔ UC09 day seven is included and persisted in Vietnam local time (32.5411ms)
+  ✔ UC10 booking window rejects day -1 across modules (23.0125ms)
+  ✔ UC10 booking window rejects day 8 across modules (20.9115ms)
+  ✔ UC11 one student cannot reserve the same hour in two rooms (93.0703ms)
+  ✔ UC12 adjacent bookings, pagination, status filters and ownership (135.4107ms)
+  ✔ UC13 confirmed cancellation releases the seat and preserves both histories (104.3115ms)
+  ✔ UC14 concurrent approval and rejection have exactly one winner (53.4005ms)
+  ✔ UC15 maintenance preview cannot cancel a replacement booking (81.3248ms)
+  ✔ UC16 duplicate maintenance blocks only one hour and can be released (75.6063ms)
+  ✔ UC17 concurrent violation resolutions store one note and leave booking intact (64.1837ms)
+  ✔ UC18 simultaneous double submission creates exactly one hold (36.4282ms)
+  ✔ UC19 failed slot replacement does not drop the original schedule (41.8427ms)
+  ✔ UC20 disabled room disappears from discovery and returns with its seat (117.3046ms)
+  ✔ UC21 full room is hidden only for the booked hour and returns on cancellation (93.8193ms)
+  ✔ UC22 active maintenance protects slot and opening hours until released (105.4776ms)
+  ✔ UC23 at start time cancellation is closed but check-in remains possible (61.2733ms)
+  ✔ UC24 two check-outs record a single completion at the server time (73.3838ms)
+  ✔ NV02 HTTP · ownership, FIFO, notification, accept once, approve and maintenance (1054.8804ms)
+  ✔ TV1 profile, role and token revocation (1183.5106ms)
+✔ HTTP + PostgreSQL, all v1 operations (8743.2804ms)
+ℹ 50 successful operations with response schema validation
+✔ preview: liệt kê đơn PENDING/CONFIRMED bị ảnh hưởng, không khóa và không ghi DB; DTO đúng contract (17.4518ms)
+✔ preview: đã có block active → allowed=false MAINTENANCE_BLOCKED; có đơn IN_USE → RESOURCE_IN_USE (1.1409ms)
+✔ preview: ghế không tồn tại 404; slot khác space / ngừng hoạt động / không có → 400 INVALID_SLOT (0.9344ms)
+✔ preview: biên thời gian — slot đã bắt đầu hôm nay, hôm qua, quá +7 ngày → OUTSIDE_BOOKING_WINDOW; đúng +7 ngày hợp lệ (1.4567ms)
+✔ create: khóa space → seat → user → booking (ID tăng) trong một tx, hủy qua transitionBooking cùng tx, rồi tạo block (9.6275ms)
+✔ create: không có đơn ảnh hưởng → tạo block, không gọi transitionBooking (0.9983ms)
+✔ create: danh sách ảnh hưởng lệch preview (đơn mới xuất hiện / đơn cũ đã hủy) → 409 IMPACT_CHANGED, rollback, không hủy đơn nào (1.1766ms)
+✔ create: đã có block active → 409 MAINTENANCE_BLOCKED; có đơn IN_USE → 409 RESOURCE_IN_USE (0.9613ms)
+✔ create: transitionBooking lỗi giữa chừng → rollback toàn bộ, không tạo block (nguyên tử) (0.8845ms)
+✔ create: TV4 chưa triển khai (501) → lỗi đi ra đúng 501, không tạo block (0.9362ms)
+✔ create: kiểm lại thời gian sau khi khóa; ghế không tồn tại 404; reason toàn khoảng trắng 400 (0.7912ms)
+✔ create: body theo contract — bắt buộc confirm:true và expectedAffectedBookingIds, không nhận key lạ (0.6747ms)
+✔ release: active → inactive, ghi releasedAt; không phục hồi đơn đã hủy; gỡ lần hai 409; id lạ 404 (10.0861ms)
+✔ list: envelope {data, meta}, mặc định page 1 limit 20, truyền filter đã chuẩn hóa; from > to → 400 (11.0196ms)
+✔ repository: SQL tham số hóa, giờ theo Asia/Ho_Chi_Minh, sort đúng contract, release chỉ khi active, map DTO (0.9572ms)
+✔ router: 4 API bảo trì đã gắn handler; write thiếu Origin 403; chưa có phiên thì không vào handler (95.9548ms)
+✔ createViolation: sinh viên báo trên đơn của mình → 201 OPEN, reporterId từ req.user, mô tả được trim, DTO đúng contract (13.5041ms)
+✔ createViolation: đơn của người khác hoặc không tồn tại → 404 NOT_FOUND, không tạo bản ghi (0.8842ms)
+✔ createViolation: mô tả toàn khoảng trắng → 400 INVALID_INPUT, không gọi DB (0.3017ms)
+✔ createViolation: body chỉ nhận {bookingId, description}; không nhận reporterId/status/userId (0.6749ms)
+✔ listViolations: trả envelope {data, meta}, mặc định page 1 limit 20, lọc status/bookingId (10.331ms)
+✔ listViolations: query sai bị từ chối (status lạ, limit > 100, page 0, key lạ) (2.891ms)
+✔ resolveViolation: OPEN → RESOLVED, ghi admin + ghi chú + thời điểm (5.9652ms)
+✔ resolveViolation: xử lý lần hai → 409 INVALID_STATE; id không tồn tại → 404; ghi chú trống → 400 (0.5991ms)
+✔ resolveViolation: body chỉ nhận {resolutionNote}; không nhận status/resolvedBy (0.5478ms)
+✔ repository: insert gắn điều kiện chủ đơn; list phân trang + sort đúng contract; map Date → ISO (0.8081ms)
+✔ router: write thiếu Origin → 403; có Origin hoặc GET nhưng chưa có phiên → không vào handler (103.837ms)
+✔ AC02.8 deadline is exclusive, capped at start and five minutes (1.5986ms)
+▶ NV02 PostgreSQL
+  ✔ V1 migration preserves code, availability and transition (34.1928ms)
+  ✔ AC02.1–2 WAITING holds nothing, stable FIFO even on ties, release on rejection (120.9719ms)
+  ✔ AC02.3 skip partial match, keep original priority (145.813ms)
+  ✔ AC02.4/9/10 atomic accept, held conflict, one approval/check-in, early return (239.3096ms)
+  ✔ Multi-hour reservation has one transition: EXPIRED (96.0985ms)
+  ✔ Multi-hour reservation has one transition: NO_SHOW (105.4011ms)
+  ✔ Multi-hour reservation has one transition: COMPLETED (99.6124ms)
+  ✔ AC02.5/8 next student after CANCELLED (122.678ms)
+  ✔ AC02.5/8 next student after DECLINED (133.2338ms)
+  ✔ AC02.5/8 next student after EXPIRED (112.9874ms)
+  ✔ AC02.6 two Node processes race to issue an offer (401.2154ms)
+  ✔ AC02.7 disabled before accept releases to B (120.4851ms)
+  ✔ Accept vs scheduler at the boundary leaves exactly one outcome (144.1564ms)
+  ✔ AC02.8 exact start expires both requests (121.2867ms)
+  ✔ Reminder retries are idempotent and a missed release cannot lose priority (135.4505ms)
+  ✔ Direct booking vs allocator after missed event (129.8158ms)
+  ✔ Restart, repeated sync and accept vs expiry at the deadline (230.7737ms)
+  ✔ Quota includes HELD, serializes across rooms, rejects invalid ranges (395.5859ms)
+  ✔ Reopen resource and revoke HELD atomically for maintenance (125.0773ms)
+  ✔ Rollback on allocation and acceptance notification failures (141.0824ms)
+✔ NV02 PostgreSQL (3543.5643ms)
+ℹ tests 160
+ℹ suites 0
+ℹ pass 160
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 12140.7799
+
+> student-coworking-booking@0.1.0 build
+> npm run build -w frontend
+
+
+> frontend@0.1.0 build
+> vite build
+
+vite v6.4.6 building for production...
+transforming...
+✓ 70 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.72 kB │ gzip:  0.48 kB
+dist/assets/index-XSgGFLEr.css   34.98 kB │ gzip:  7.66 kB
+dist/assets/index-CtSwkDCz.js   286.56 kB │ gzip: 86.99 kB
+✓ built in 608ms

@@ -1,4 +1,6 @@
 import { BOOKING_ACTION as A, ROLE } from '../../../../contracts/domain.js';
+import { clock, conflict as studentConflict, verifyUser, readRange, studentIssue, reserve } from './inventory.js';
+import { allocateLocked, afterRelease, syncWaitlists } from '../waitlist/service.js';
 import { getPool, withTransaction } from '../../config/database.js';
 import { AppError } from '../../http/respond.js';
 import { lockSpaces, lockSeats, lockUsers, lockBookings } from './locks.js';
@@ -7,47 +9,44 @@ import * as repo from './repository.js';
 
 const inTransaction = (tx, work) => tx ? work(tx) : withTransaction(work);
 const seatConflict = () => new AppError(409, 'SEAT_UNAVAILABLE', 'Ghế này vừa được đặt. Hãy chọn ghế khác.');
-const studentConflict = () => new AppError(409, 'STUDENT_SLOT_CONFLICT', 'Bạn đã có đơn trong khung giờ này.');
-const clock = options => options.now ?? new Date();
-
-async function verifyUser(tx, actor) {
-  const { rows: [user] } = await tx.query('SELECT role,is_active,token_version FROM users WHERE id=$1', [actor.id]);
-  if (!user?.is_active) throw new AppError(401, 'ACCOUNT_DISABLED', 'Tài khoản không còn hoạt động.');
-  if (user.role !== actor.role || (actor.tokenVersion != null && actor.tokenVersion !== user.token_version))
-    throw new AppError(401, 'SESSION_EXPIRED', 'Vui lòng đăng nhập lại.');
-}
 
 /** Only the authenticated actor supplies user identity. options.tx and options.now are internal. */
-export async function createBooking({ seatId, slotId, date }, actor, options = {}) {
+export async function createBooking({ seatId, slotId, date, slotCount }, actor, options = {}) {
   requireActor(actor, ROLE.STUDENT);
   try {
-    return await inTransaction(options.tx, async tx => {
+    const outcome = await inTransaction(options.tx, async tx => {
       const spaceId = await repo.seatSpace(tx, seatId);
-      await lockSpaces(tx, [spaceId]);
-      await lockSeats(tx, [seatId]);
-      await lockUsers(tx, [actor.id]);
+      await allocateLocked(tx, spaceId, { seatId, userId:actor.id }, options);
       await verifyUser(tx, actor);
       const now = clock(options);
-      checkDate(date, now);
-      const slot = await repo.readSlot(tx, { spaceId, slotId, date });
-      const [seat] = await repo.readSeats(tx, { spaceId, seatId, startAt: slot.startAt, userId: actor.id, now });
+      const range = await readRange(tx, { spaceId, slotId, date, slotCount }, now);
+      const [seat] = await repo.readSeats(tx, {
+        spaceId, seatId, startAt:range.start, endAt:range.end, userId:actor.id, now,
+      });
+      // Preserve earlier FIFO allocations on a conflict with this request.
       if (!seat || seat.reason === 'INACTIVE') throw new AppError(404, 'NOT_FOUND', 'Ghế không còn hoạt động.');
       if (seat.reason === 'PAST') throw new AppError(400, 'INVALID_TIME', 'Khung giờ đã bắt đầu.');
-      if (seat.reason === 'MAINTENANCE') throw new AppError(409, 'MAINTENANCE_BLOCKED', 'Ghế đang bảo trì.');
-      if (seat.reason === 'STUDENT_SLOT_CONFLICT') throw studentConflict();
-      if (!seat.available) throw seatConflict();
-      return repo.insertBooking(tx, { seatId, slotId, userId: actor.id, ...slot, now });
+      if (seat.reason === 'MAINTENANCE') return new AppError(409, 'MAINTENANCE_BLOCKED', 'Ghế đang bảo trì.');
+      if (seat.reason === 'STUDENT_SLOT_CONFLICT') return studentConflict();
+      if (seat.reason === 'BOOKED') return seatConflict();
+      const problem = await studentIssue(tx, actor.id, range.start, range.end);
+      if (problem) return problem;
+      const created = clock(options);
+      if (range.start <= created) throw new AppError(400, 'INVALID_TIME', 'Khung giờ đã bắt đầu.');
+      return reserve(tx, { ...range, seatId, userId:actor.id, now:created });
     });
+    if (outcome instanceof AppError) throw outcome;
+    return outcome;
   } catch (error) {
     if (error.code === '23505') {
-      if (error.constraint === 'bookings_active_seat_slot') throw seatConflict();
-      if (error.constraint === 'bookings_active_user_slot') throw studentConflict();
+      if (['slots_active_seat','bookings_active_seat_slot'].includes(error.constraint)) throw seatConflict();
+      if (['slots_active_user','bookings_active_user_slot'].includes(error.constraint)) throw studentConflict();
     }
     throw error;
   }
 }
 
-export async function getAvailability({ spaceId, slotId, date }, actor, options = {}) {
+export async function getAvailability({ spaceId, slotId, date, slotCount }, actor, options = {}) {
   requireActor(actor, ROLE.STUDENT);
   checkDate(date, clock(options));
   if (!options.tx && !options.alreadySynced) await syncDueBookings(options);
@@ -55,9 +54,9 @@ export async function getAvailability({ spaceId, slotId, date }, actor, options 
     await lockSpaces(tx, [spaceId]);
     await verifyUser(tx, actor);
     const now = clock(options);
-    checkDate(date, now);
-    const slot = await repo.readSlot(tx, { spaceId, slotId, date });
-    const seats = await repo.readSeats(tx, { spaceId, startAt: slot.startAt, userId: actor.id, now });
+    const range = await readRange(tx, { spaceId, slotId, date, slotCount }, now);
+    const slot = { startAt:range.start.toISOString(), endAt:range.end.toISOString() };
+    const seats = await repo.readSeats(tx, { spaceId, ...slot, userId: actor.id, now });
     return { spaceId, slotId, date, ...slot, seats };
   });
 }
@@ -91,6 +90,8 @@ export async function transitionBooking(command, actor, options = {}) {
     return { booking, autoClosed: effective !== action };
   });
   // Commit the due transition before reporting a late action. A caller-owned tx controls its own rollback.
+  if (!options.tx && !options.deferQueue && ['CANCELLED','REJECTED','COMPLETED','NO_SHOW','EXPIRED'].includes(result.booking.status))
+    await afterRelease(options);
   if (result.autoClosed) throw invalidState();
   return result.booking;
 }
@@ -102,7 +103,7 @@ async function syncPass(options) {
     const action = dueAction(row, now);
     if (!action) continue;
     try {
-      await transitionBooking({ bookingId: row.id, action }, null, options);
+      await transitionBooking({ bookingId: row.id, action }, null, { ...options, deferQueue:true });
       if (action === A.EXPIRE) counts.expired++;
       else if (action === A.NO_SHOW) counts.noShow++;
       else counts.completed++;
@@ -111,6 +112,7 @@ async function syncPass(options) {
       if (!(error instanceof AppError && error.code === 'INVALID_STATE')) throw error;
     }
   }
+  await syncWaitlists(options);
   return counts;
 }
 

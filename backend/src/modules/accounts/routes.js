@@ -1,3 +1,4 @@
+import { afterRelease } from '../waitlist/service.js';
 import { makeRouter } from '../../http/router.js';
 import { created, list, ok } from '../../http/respond.js';
 import * as accounts from './service.js';
@@ -35,6 +36,7 @@ export default makeRouter('accounts', {
   },
   async adminSetUserStatus(req, res) {
     const user = await accounts.adminSetUserStatus(req.user, req.validated.path.id, req.validated.body);
+    await afterRelease();
     if (user.id === req.user.id && !user.isActive) setSession(req, res, null);
     return ok(res, user);
   },

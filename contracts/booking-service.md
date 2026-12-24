@@ -3,8 +3,8 @@ TV4 sở hữu backend/src/modules/booking/service.js; TV3/5/6/7 gọi chung. T�
 
 | Hàm | Input | Output |
 |---|---|---|
-| createBooking(input, actor, options?) | {seatId,slotId,date}, STUDENT | Booking PENDING |
-| getAvailability(input, actor, options?) | {spaceId,date,slotId}, STUDENT | Availability, lý do không trống |
+| createBooking(input, actor, options?) | {seatId,slotId,date,slotCount?}, STUDENT | Booking PENDING |
+| getAvailability(input, actor, options?) | {spaceId,date,slotId,slotCount?}, STUDENT | Availability, lý do không trống |
 | transitionBooking(command, actor, options?) | {bookingId hoặc code,action,reason?}; actor hoặc null với system-only action | Booking sau chuyển trạng thái |
 | syncDueBookings({now?}={}) | clock test tùy chọn | {expired:number,noShow:number,completed:number} |
 | previewMaintenance(input,actor) | {seatId,slotId,date}, ADMIN | MaintenanceImpact |
@@ -27,7 +27,7 @@ Ba hàm maintenance thuộc TV7 ở operations/service.js. createMaintenance ph�
 | CONFIRMED | NO_SHOW | NO_SHOW | System nội bộ; now >= start+15m |
 | IN_USE | COMPLETE | COMPLETED | System nội bộ; now >= end; checkedOutAt=end khi tự kết thúc |
 
-Các trạng thái cuối không chuyển tiếp. Nếu gửi lại action sai trạng thái: 409 INVALID_STATE. Dùng expires/no-show/completion để đồng bộ trước thao tác; tại đúng start pending đã hết hạn, tại đúng +15 phút không check-in, tại end không checkout thủ công. PENDING/CONFIRMED/IN_USE là trạng thái giữ chỗ duy nhất; release không cho rebook slot đã bắt đầu.
+Các trạng thái cuối không chuyển tiếp. Nếu gửi lại action sai trạng thái: 409 INVALID_STATE. Dùng expires/no-show/completion để đồng bộ trước thao tác; tại đúng start pending đã hết hạn, tại đúng +15 phút không check-in, tại end không checkout thủ công. PENDING/CONFIRMED/IN_USE và HELD giữ ghế theo giờ trong booking_slots; release không cho rebook slot đã bắt đầu.
 
 ## Khóa / transaction
 1. Server lấy seat_id/slot_id, suy ra space và khung giờ từ DB; startAt/endAt UTC tính từ date local+slot. Kiểm thời gian, ngày hợp lệ, tài nguyên active, slot thuộc đúng space và giờ mở.
@@ -45,3 +45,11 @@ Các trạng thái cuối không chuyển tiếp. Nếu gửi lại action sai t
 - Vượt biên start/+15/end; hủy/duyệt sai thời điểm; không rebook ngày/slot đã bắt đầu.
 - Wrong owner 404, wrong role 403, disabled / revoked session 401.
 - Gỡ block không phục hồi; thao tác lặp trạng thái không hợp lệ trả 409.
+
+## Mở rộng NV02
+
+- `bookings` là đơn tổng với mã V1 và slot_id đầu. `booking/inventory.js` dựng khoảng giờ, kiểm tra lịch và hạn mức, ghi giữ chỗ và tạo đơn. `booking_slots` chứa từng giờ. Hai index slots_active_seat và slots_active_user bảo vệ cả HELD, kể cả giờ thứ hai trở đi. Dashboard đếm theo bookings.
+- Thứ tự khóa khi có các bản ghi tương ứng là **spaces → seats → users → bookings → waitlists → waitlist_offers → booking_slots**, ID tăng trong từng bảng. Khóa phòng trước khi xác định tập ghế và chủ yêu cầu. Khi có hàng chờ, khóa các ghế trong phòng và người tham gia, kể cả người đặt trực tiếp. Đọc lại hàng chờ theo created_at và id sau khóa. Chỉ tạo dòng mới sau kiểm tra. Giao dịch thay đổi trạng thái đơn khóa đơn tổng trước khi cập nhật các giờ.
+- `allocateLocked` chạy trong transaction đặt thường hoặc đăng ký trước khi kiểm tra ghế. Nếu lần đặt thường đụng HELD vừa cấp, commit phân bổ trước khi trả 409. `respond` kiểm tra chủ và giờ sau khóa, xác nhận đổi chính các dòng HELD sang PENDING. Từ chối, hủy hoặc hết hạn đổi thành RELEASED. Thu hồi do bảo trì nằm trong transaction tạo block. Không tự cấp ghế thay thế.
+- `afterRelease` chạy sau commit. Bên sở hữu transaction tự chịu trách nhiệm phát sự kiện sau commit nếu truyền tx. Job 60 giây gọi syncDueBookings, xử lý đơn tổng rồi xét lại hàng chờ, khôi phục sự kiện bỏ lỡ. Mỗi phòng một transaction, không lồng giao dịch. Unique trên waitlist_id và cặp waitlist_id/type ngăn tạo lặp. Không đổi ngược yêu cầu đã kết thúc.
+- Với một mã, check-in tính từ đầu buổi và kết thúc tự động theo giờ cuối. Trả sớm đánh dấu CANCELLED cho giờ chưa bắt đầu, COMPLETED cho phần đã bắt đầu. Nếu chưa đến nhận chỗ thì NO_SHOW sau 15 phút cho cả đơn. Không đặt lại giờ đã bắt đầu.

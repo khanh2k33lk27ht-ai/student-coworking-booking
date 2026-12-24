@@ -64,6 +64,7 @@ test('accounts via production Express router and PostgreSQL', {
   const pool = getPool();
   assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name, schema);
   await pool.query(await readFile(new URL('../../../../database/migrations/001_initial.sql', import.meta.url), 'utf8'));
+  await pool.query(await readFile(new URL('../../../../database/migrations/002_waitlist.sql', import.meta.url), 'utf8'));
   server = createApp().listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = 'http://127.0.0.1:' + server.address().port + '/api/v1';

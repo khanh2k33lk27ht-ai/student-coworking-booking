@@ -1,8 +1,11 @@
 @startuml
 hide circle
 skinparam linetype ortho
-entity users { *id : integer <<PK>> }
-entity spaces { *id : integer <<PK>>
+entity users {
+  *id : integer <<PK>>
+}
+entity spaces {
+  *id : integer <<PK>>
   --
   name : text <<UQ>>
   location : text
@@ -10,34 +13,40 @@ entity spaces { *id : integer <<PK>>
   closes_at : time
   is_active : boolean
 }
-entity desks { *id : integer <<PK>>
+entity desks {
+  *id : integer <<PK>>
   --
   space_id : integer <<FK>>
   code : text
   is_active : boolean
 }
-entity seats { *id : integer <<PK>>
+entity seats {
+  *id : integer <<PK>>
   --
   desk_id : integer <<FK>>
   code : text
   is_active : boolean
 }
-entity amenities { *id : integer <<PK>>
+entity amenities {
+  *id : integer <<PK>>
   --
   name : text <<UQ>>
   is_active : boolean
 }
-entity space_amenities { *space_id : integer <<PK,FK>>
+entity space_amenities {
+  *space_id : integer <<PK,FK>>
   *amenity_id : integer <<PK,FK>>
 }
-entity time_slots { *id : integer <<PK>>
+entity time_slots {
+  *id : integer <<PK>>
   --
   space_id : integer <<FK>>
   start_local : time
   end_local : time
   is_active : boolean
 }
-entity bookings { *id : integer <<PK>>
+entity bookings {
+  *id : integer <<PK>>
   --
   user_id : integer <<FK>>
   seat_id : integer <<FK>>
@@ -46,7 +55,8 @@ entity bookings { *id : integer <<PK>>
   end_at : timestamptz
   status : text
 }
-entity maintenance_blocks { *id : integer <<PK>>
+entity maintenance_blocks {
+  *id : integer <<PK>>
   --
   seat_id : integer <<FK>>
   created_by : integer <<FK>>
@@ -54,7 +64,8 @@ entity maintenance_blocks { *id : integer <<PK>>
   end_at : timestamptz
   active : boolean
 }
-entity violation_reports { *id : integer <<PK>>
+entity violation_reports {
+  *id : integer <<PK>>
   --
   booking_id : integer <<FK>>
   reporter_id : integer <<FK>>
@@ -72,4 +83,53 @@ seats ||--o{ maintenance_blocks
 users ||--o{ maintenance_blocks
 bookings ||--o{ violation_reports
 users ||--o{ violation_reports
+entity waitlists {
+  *id : integer <<PK>>
+  user_id : integer <<FK>>
+  space_id : integer <<FK>>
+  start_at : timestamptz
+  end_at : timestamptz
+  created_at : timestamptz
+  status : text
+}
+entity waitlist_offers {
+  *id : integer <<PK>>
+  waitlist_id : integer <<FK,UQ>>
+  seat_id : integer <<FK>>
+  booking_id : integer <<FK,UQ>>
+  expires_at : timestamptz
+  status : text
+}
+entity booking_slots {
+  *id : integer <<PK>>
+  booking_id : integer <<FK>>
+  offer_id : integer <<FK>>
+  user_id : integer <<FK>>
+  seat_id : integer <<FK>>
+  slot_id : integer <<FK>>
+  start_at : timestamptz
+  end_at : timestamptz
+  status : text
+}
+entity notifications {
+  *id : integer <<PK>>
+  waitlist_id : integer <<FK>>
+  offer_id : integer <<FK>>
+  user_id : integer <<FK>>
+  type : text
+  read_at : timestamptz
+}
+users ||--o{ waitlists
+spaces ||--o{ waitlists
+waitlists ||--o| waitlist_offers
+seats ||--o{ waitlist_offers
+bookings |o--o| waitlist_offers
+bookings |o--o{ booking_slots
+waitlist_offers |o--o{ booking_slots
+users ||--o{ booking_slots
+seats ||--o{ booking_slots
+time_slots ||--o{ booking_slots
+users ||--o{ notifications
+waitlists ||--o{ notifications
+waitlist_offers |o--o{ notifications
 @enduml

@@ -17,6 +17,8 @@ const messages = {
 function parseSelection(search, state) {
   const params = new URLSearchParams(search);
   const seatId = Number(params.get('seatId'));
+  const slotCount = Number(params.get('slotCount') ?? 1);
+  if (!Number.isInteger(slotCount) || slotCount < 1 || slotCount > CONFIG.MAX_SLOTS) return null;
   const slotId = Number(params.get('slotId'));
   const date = params.get('date');
   const spaceId = Number(params.get('spaceId') || state?.spaceId);
@@ -24,8 +26,8 @@ function parseSelection(search, state) {
   const day = new Date(date + 'T00:00:00Z');
   if (!validId(seatId) || !validId(slotId) || !Number.isFinite(+day) || day.toISOString().slice(0, 10) !== date)
     return null;
-  const matches = state?.seatId === seatId && state.slotId === slotId && state.date === date && state.spaceId === spaceId;
-  return { seatId, slotId, date, spaceId: validId(spaceId) ? spaceId : null, detail: matches ? state : null };
+  const matches = state?.slotCount === slotCount && state.seatId === seatId && state.slotId === slotId && state.date === date && state.spaceId === spaceId;
+  return { seatId, slotId, slotCount, date, spaceId: validId(spaceId) ? spaceId : null, detail: matches ? state : null };
 }
 
 function Summary({ selection, detail }) {
@@ -42,7 +44,7 @@ function Summary({ selection, detail }) {
 }
 
 function Confirmation({ selection }) {
-  const { seatId, slotId, date, spaceId } = selection;
+  const { seatId, slotId, slotCount, date, spaceId } = selection;
   const initialDetail = selection.detail;
   const [detail, setDetail] = useState(initialDetail);
   const navigate = useNavigate();
@@ -50,7 +52,7 @@ function Confirmation({ selection }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
   const busy = useRef(false);
-  const back = '/student/discovery?' + new URLSearchParams({ date, slotId, ...(spaceId && { spaceId }) });
+  const back = '/student/discovery?' + new URLSearchParams({ date, slotId, slotCount, ...(spaceId && { spaceId }) });
   const message = error && (messages[error.code] || (error.status ? error.message : 'Mất kết nối. Kiểm tra đơn của bạn trước khi thử lại.'));
   const blocked = error && ([400, 401, 403, 404, 409].includes(error.status) || (!detail && spaceId));
 
@@ -60,7 +62,7 @@ function Confirmation({ selection }) {
     const options = { path: { id: spaceId }, signal: controller.signal };
     Promise.all([
       request('getSpace', options),
-      request('getAvailability', { ...options, query: { date, slotId } }),
+      request('getAvailability', { ...options, query: { date, slotId, slotCount } }),
     ]).then(([{ data: info }, { data: availability }]) => {
       if (controller.signal.aborted) return;
       const seat = availability.seats.find(item => item.seatId === seatId);
@@ -75,7 +77,7 @@ function Confirmation({ selection }) {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, [initialDetail, spaceId, date, slotId, seatId]);
+  }, [initialDetail, spaceId, date, slotId, slotCount, seatId]);
 
   async function submit(event) {
     event.preventDefault();
@@ -84,7 +86,7 @@ function Confirmation({ selection }) {
     setSending(true);
     setError(null);
     try {
-      const { data } = await request('createBooking', { body: { seatId, slotId, date } });
+      const { data } = await request('createBooking', { body: { seatId, slotId, slotCount, date } });
       navigate('/student/bookings', { replace: true, state: { createdCode: data.code } });
     } catch (err) {
       setError(err);

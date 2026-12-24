@@ -48,7 +48,7 @@ function StatusBadge({ status }) {
 }
 
 export default function BookingManagementPage() {
-  const { pathname, state } = useLocation();
+  const { pathname, state, search } = useLocation();
   const isAdmin = pathname.startsWith('/admin');
   const [revision, setRevision] = useState(0);
   const loadBookings = () => setRevision(value => value + 1);
@@ -102,6 +102,11 @@ export default function BookingManagementPage() {
       detailRequest.current?.abort();
     };
   }, [isAdmin, status, date, spaceId, userId, page, revision]);
+
+  useEffect(() => {
+    const id = Number(new URLSearchParams(search).get('id'));
+    if (!isAdmin && Number.isSafeInteger(id) && id > 0) handleViewDetail({ id });
+  }, [search, isAdmin]);
 
   async function handleViewDetail(booking) {
     setFeedback(null);

@@ -60,3 +60,25 @@ Suite tự migrate và seed tài nguyên trong schema tạm. Tạo admin với s
 | UC19–20 | Lịch gốc còn nguyên sau khi cập nhật sai. Mở lại phòng khôi phục đúng ghế cũ. |
 | UC21–22 | Phòng kín chỗ hiện lại khi hủy. Lịch bảo trì chặn thao tác xóa khung giờ hoặc đổi giờ mở cửa. |
 | UC23–24 | Đúng giờ bắt đầu, sinh viên không hủy được nhưng có thể nhận chỗ. Trả chỗ đồng thời chỉ ghi nhận một lần. |
+
+## E2E-05 · NV02
+
+Chạy `node --test backend/tests/integration.test.js backend/tests/waitlist.test.js` với E2E_TEST_DATABASE_URL trỏ vào DB riêng có đuôi _test. Test HTTP dùng middleware Origin, JWT, phân quyền, kiểm tra chủ, AJV và PostgreSQL. Test nghiệp vụ dùng thêm hai tiến trình Node riêng cho AC02.6, tiêm giờ cho biên thời gian và lỗi constraint để kiểm tra rollback.
+
+1. Lấp đầy phòng bằng bảo trì. Đăng ký A và B, thử gửi trùng, dùng sai actor và hủy của người khác.
+2. Gỡ một block. A nhận ghế, B chờ. B không được đặt trực tiếp vào giờ thứ hai của A. A đọc thông báo rồi từ chối.
+3. B gửi hai accept đồng thời, nhận 200 và 409, sau đó mở một đơn duy nhất và admin duyệt.
+4. Kiểm tra bảo trì giờ thứ hai hủy nguyên đơn. Gỡ block khác, khóa tài khoản đang có đề nghị và kiểm tra thu hồi, thống kê, quyền đăng nhập.
+
+### Kiểm thử trình duyệt tùy chọn
+
+Dùng DB demo kiểm thử riêng, 001 + 002, seed chuẩn, tài khoản mặc định và **chỉ G01 hoạt động ở phòng 1**. Trong mục Tài nguyên, vô hiệu G02 và G03 trước khi chạy. Đảm bảo chưa có đơn ngày thử cho các tài khoản này. Khởi động cả hai tiến trình như README. Máy kiểm thử cần Edge và Playwright. Script không thêm dependency vào sản phẩm. Cung cấp ba biến DEMO_ADMIN_PASSWORD, DEMO_STUDENT1_PASSWORD, DEMO_STUDENT2_PASSWORD trong shell kiểm thử, đúng với mật khẩu đã seed.
+
+```powershell
+$env:NV02_TEST_ORIGIN = 'http://localhost:5173'
+$env:NV02_TEST_FIXTURE = 'one-seat'
+$env:NV02_DAY = '1'
+node tests/nv02-browser.mjs
+```
+
+Nếu Playwright nằm ngoài thư mục module mặc định, đặt PLAYWRIGHT_PATH tới thư mục gói playwright. NV02_DAY nhận 1 đến 7, chọn ngày còn trống khi chạy lại. Kịch bản thực sự tạo đơn và thông báo, hủy đơn của sinh viên 1 rồi duyệt đơn của sinh viên 2. Ảnh nv02-*.png ghi vào thư mục tạm. Xem [kết quả](../docs/testing/nv02.md).

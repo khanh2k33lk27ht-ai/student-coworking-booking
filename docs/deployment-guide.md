@@ -26,10 +26,24 @@ npm.cmd test
 npm.cmd run build
 ```
 
-Có thể trỏ từng biến tới DB test khác nhau. Biến phải được đặt trong shell chạy test. Xem số fail, skipped và tên từng nhóm PostgreSQL, đặc biệt `TV7 maintenance vs simultaneous booking`. Chạy riêng `node --test backend/tests/integration.test.js` cho bốn luồng và kiểm tra 42 operation. Clock chỉ thay đổi trong worker kiểm thử. Không thêm endpoint đổi giờ. Không chạy song song nhiều bản suite dashboard trên cùng DB vì schema tạm dùng tên cố định.
+Có thể trỏ từng biến tới DB test khác nhau. Biến phải được đặt trong shell chạy test. Xem số fail, skipped và tên từng nhóm PostgreSQL, đặc biệt `TV7 maintenance vs simultaneous booking`. Chạy riêng `node --test backend/tests/integration.test.js` cho các luồng V1 và NV02 với 50 operation. Chạy `node --test backend/tests/waitlist.test.js` để kiểm riêng tranh chấp, migration và vòng đời NV02. Clock chỉ thay đổi trong worker kiểm thử. Không thêm endpoint đổi giờ. Không chạy song song nhiều bản suite dashboard trên cùng DB vì schema tạm dùng tên cố định.
 
 ## Phạm vi triển khai
 
 `npm run build` tạo tệp tĩnh, không tự phục vụ API. Để chạy API không có chế độ watch, dùng `npm run start -w backend`. Nếu triển khai sau reverse proxy, phục vụ `frontend/dist` và chuyển `/api` tới backend cùng origin, các route SPA về index.html. Dùng HTTPS và APP_ORIGIN đúng địa chỉ trình duyệt, giữ secret ở backend. Mỗi tiến trình server có một timer. Môi trường nhiều replica, CI và hosting công khai chưa được nghiệm thu.
 
-Không tự chạy lại migration trên dữ liệu cũ. Trước khi thay phiên bản cần kiểm tra schema và sao lưu DB theo quy trình nhóm. Nếu chỉ đổi mã của đợt này, rollback bằng cách chạy lại phiên bản đã duyệt trước với cùng schema. Không reset DB hoặc khôi phục booking đã hủy bằng tay.
+## Nâng cấp NV02
+
+1. Dừng mọi tiến trình ghi V1. Kiểm tra đúng database, schema và bản sao lưu có thể phục hồi. Trên V1 chuẩn, `SELECT current_database(), current_schema(), to_regclass('bookings'), to_regclass('booking_slots');` phải thấy bookings và chưa thấy booking_slots. Nếu đã có migration khác cho đơn nhiều giờ, đối chiếu schema trước khi triển khai.
+2. Sao lưu riêng, chẳng hạn dùng chức năng Backup của pgAdmin và thử Restore vào DB trống. Ghi số lượng đơn theo trạng thái và mã đơn trước nâng cấp. Giữ bản sao ngoài repository.
+3. Với DB đã có 001, chạy `npm.cmd run db:migrate` từ gốc. Với DB rỗng, dùng `npm.cmd run db:init` rồi seed theo README. Không chạy cả hai trên cùng DB. Script bọc SQL trong transaction và rollback nếu lỗi. Migration 002 mở rộng thời lượng đơn và sao chép từng lượt V1 sang booking_slots.
+4. Trước khi mở lại ghi, kiểm tra số đơn, mã và trạng thái. Truy vấn dưới đây phải trả 0 dòng ngay sau backfill. Khởi động đồng bộ backend và frontend theo README.
+
+```sql
+SELECT b.id FROM bookings b LEFT JOIN booking_slots h ON h.booking_id=b.id
+GROUP BY b.id HAVING count(h.id)<>1 OR NOT bool_and(
+  (b.user_id,b.seat_id,b.slot_id,b.start_at,b.end_at,b.status)=
+  (h.user_id,h.seat_id,h.slot_id,h.start_at,h.end_at,h.status));
+```
+
+Nếu giao dịch thất bại, kiểm tra rollback trước khi chạy lại bản V1. Nếu đã commit, tránh trỏ V1 vào schema mới vì V1 không ghi booking_slots. Giữ nguyên DB hiện tại, phục hồi bản sao sang DB khác và kiểm tra trước khi chuyển kết nối. Nếu đã phát sinh dữ liệu V2, đối soát và bảo toàn mọi giao dịch mới trước khi chuyển. Chưa có migration đảo ngược tự động.

@@ -23,6 +23,7 @@ export function createHandlers({ service = createDiscoveryService() } = {}) {
           spaceId: req.validated.path.id,
           date: req.validated.query.date,
           slotId: req.validated.query.slotId,
+          slotCount: req.validated.query.slotCount,
         },
         req.user
       );

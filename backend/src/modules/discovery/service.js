@@ -149,9 +149,9 @@ export function createDiscoveryService({
     return detail;
   }
 
-  async function getAvailability({ spaceId, date, slotId }, actor) {
+  async function getAvailability(input, actor) {
     const alreadySynced = await syncBefore(bookingService);
-    const availability = await bookingService.getAvailability({ spaceId, date, slotId }, actor, { alreadySynced });
+    const availability = await bookingService.getAvailability(input, actor, { alreadySynced });
     return sanitizeAvailability(availability);
   }
 

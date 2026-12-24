@@ -1,4 +1,5 @@
 import { CONFIG } from '../../../../contracts/domain.js';
+import { afterRelease } from '../waitlist/service.js';
 import { makeRouter } from '../../http/router.js';
 import { getPool, withTransaction } from '../../config/database.js';
 import { AppError, ok, created, list } from '../../http/respond.js';
@@ -27,7 +28,7 @@ async function getSpaceDto(db,id) {
 }
 async function assertNoActiveImpact(db,seatIds,message='Tài nguyên đang có đặt chỗ hoặc lịch bảo trì trong tương lai') {
  if(!seatIds.length)return;
- const b=await db.query(`SELECT 1 FROM bookings WHERE seat_id=ANY($1::int[]) AND status IN ('PENDING','CONFIRMED','IN_USE') AND end_at>now() LIMIT 1`,[seatIds]);
+ const b=await db.query(`SELECT 1 FROM booking_slots WHERE seat_id=ANY($1::int[]) AND status IN ('HELD','PENDING','CONFIRMED','IN_USE') AND end_at>now() LIMIT 1`,[seatIds]);
  if(b.rowCount)fail(409,'RESOURCE_IN_USE',message);
  const m=await db.query(`SELECT 1 FROM maintenance_blocks WHERE seat_id=ANY($1::int[]) AND active=true AND end_at>now() LIMIT 1`,[seatIds]);
  if(m.rowCount)fail(409,'RESOURCE_IN_USE','Tài nguyên đang có lịch bảo trì');
@@ -96,6 +97,7 @@ async function patchSpace(req,res){
   if(b.amenityIds)await syncAmenities(tx,id,b.amenityIds);
   return getSpaceDto(tx,id);
  });
+ await afterRelease({ spaceId:id });
  return ok(res,row);
 }
 async function getResources(req,res){
@@ -122,7 +124,9 @@ async function patchDesk(req,res){
   if(b.isActive===false){const ids=(await tx.query('SELECT id FROM seats WHERE desk_id=$1 ORDER BY id',[id])).rows.map(x=>x.id);await lockSeats(tx,ids);await assertNoActiveImpact(tx,ids);}
   const r=await tx.query('UPDATE desks SET code=$2,is_active=$3 WHERE id=$1 RETURNING *',[id,b.code??old.code,b.isActive??old.is_active]);
   return mapDesk(r.rows[0]);
- });return ok(res,row);
+ });
+ await afterRelease();
+ return ok(res,row);
 }
 async function createSeat(req,res){
  const b=req.validated.body;
@@ -132,7 +136,9 @@ async function createSeat(req,res){
   if(!parent.rows[0].is_active)fail(400,'INVALID_INPUT','Bàn hoặc không gian đã vô hiệu hóa');
   const r=await tx.query('INSERT INTO seats(desk_id,code,is_active) VALUES($1,$2,COALESCE($3,true)) RETURNING *',[b.deskId,b.code,b.isActive??true]);
   return mapSeat(r.rows[0]);
- });return created(res,row);
+ });
+ await afterRelease();
+ return created(res,row);
 }
 async function patchSeat(req,res){
  const id=req.validated.path.id,b=req.validated.body;
@@ -142,7 +148,9 @@ async function patchSeat(req,res){
   if(b.isActive===false)await assertNoActiveImpact(tx,[id]);
   const r=await tx.query('UPDATE seats SET code=COALESCE($2,code),is_active=COALESCE($3,is_active) WHERE id=$1 RETURNING *',[id,b.code,b.isActive]);
   return mapSeat(r.rows[0]);
- });return ok(res,row);
+ });
+ await afterRelease();
+ return ok(res,row);
 }
 async function listAmenities(req,res){
  const {page=1,limit=20,isActive}=req.validated.query,db=getPool(),args=[],where=[];
@@ -197,8 +205,8 @@ async function putSlots(req,res){
   const active=slots.filter(slot=>slot.isActive).map(slot=>slot.startLocal);
   const removed=current.filter(row=>row.is_active&&!active.includes(mapSlot(row).startLocal));
   if(removed.length){
-   const impact=await tx.query(`SELECT 1 FROM bookings WHERE slot_id=ANY($1::int[])
-    AND status IN ('PENDING','CONFIRMED','IN_USE') AND end_at>now() LIMIT 1`,[removed.map(row=>row.id)]);
+   const impact=await tx.query(`SELECT 1 FROM booking_slots WHERE slot_id=ANY($1::int[])
+    AND status IN ('HELD','PENDING','CONFIRMED','IN_USE') AND end_at>now() LIMIT 1`,[removed.map(row=>row.id)]);
    if(impact.rowCount)fail(409,'RESOURCE_IN_USE','Không thể thay đổi khung giờ đang có đặt chỗ');
    const maint=await tx.query(`SELECT 1 FROM maintenance_blocks mb
     JOIN seats st ON st.id=mb.seat_id JOIN desks d ON d.id=st.desk_id
@@ -215,6 +223,7 @@ async function putSlots(req,res){
    WHERE time_slots.is_active IS DISTINCT FROM EXCLUDED.is_active`,
    [id,slots.map(s=>s.startLocal),slots.map(s=>s.endLocal),slots.map(s=>s.isActive)]);
  });
+ await afterRelease({ spaceId:id });
  return getResources({...req,validated:{path:{id}}},res);
 }
 const rawHandlers={

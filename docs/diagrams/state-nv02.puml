@@ -1,0 +1,15 @@
+@startuml
+title NV02 - Vòng đời yêu cầu chờ
+[*] --> WAITING : hết chỗ và đủ điều kiện
+WAITING --> OFFERED : một ghế đủ toàn khoảng / HELD
+WAITING --> EXPIRED : tới giờ bắt đầu
+WAITING --> CANCELLED : chủ yêu cầu hủy
+OFFERED --> ACCEPTED : xác nhận hợp lệ trước hạn / PENDING
+OFFERED --> EXPIRED : hết hạn, bảo trì hoặc mất điều kiện / RELEASED
+OFFERED --> DECLINED : từ chối / RELEASED
+OFFERED --> CANCELLED : hủy / RELEASED
+ACCEPTED --> [*]
+EXPIRED --> [*]
+CANCELLED --> [*]
+DECLINED --> [*]
+@enduml

@@ -48,6 +48,7 @@ export default function DiscoveryPage() {
   // Preserve deep-linked spaceId (e.g. returning from TV4 409 conflict) even if it sits beyond page 1.
   const pinnedSpaceIdRef = useRef(selectedSpaceId);
   const [detailDate, setDetailDate] = useState(() => searchParams.get('date') || '');
+  const [detailCount, setDetailCount] = useState(() => Number(searchParams.get('slotCount')) || 1);
   const [detailSlotId, setDetailSlotId] = useState(() => {
     const id = Number(searchParams.get('slotId'));
     return Number.isInteger(id) && id > 0 ? id : null;
@@ -165,9 +166,10 @@ export default function DiscoveryPage() {
     if (onlyAvailable) next.set('onlyAvailable', 'true');
     if (page > 1) next.set('page', String(page));
     if (selectedSpaceId) next.set('spaceId', String(selectedSpaceId));
+    if (detailCount > 1) next.set('slotCount', String(detailCount));
     if (detailSlotId) next.set('slotId', String(detailSlotId));
     setSearchParams(next, { replace: true });
-  }, [appliedQ, amenityId, filterDate, detailDate, startLocal, onlyAvailable, page, selectedSpaceId, detailSlotId, setSearchParams]);
+  }, [appliedQ, amenityId, filterDate, detailDate, startLocal, onlyAvailable, page, selectedSpaceId, detailSlotId, detailCount, setSearchParams]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -215,7 +217,8 @@ export default function DiscoveryPage() {
     }
   };
 
-  const handleDetailSelectionChange = useCallback(({ date: nextDate, slotId: nextSlotId }) => {
+  const handleDetailSelectionChange = useCallback(({ date: nextDate, slotId: nextSlotId, slotCount }) => {
+    setDetailCount(slotCount);
     setDetailDate(nextDate || '');
     setDetailSlotId(nextSlotId ?? null);
   }, []);
@@ -386,6 +389,7 @@ export default function DiscoveryPage() {
             spaceId={selectedSpaceId}
             initialDate={filterDate || detailDate || undefined}
             initialStartLocal={startLocal || undefined}
+            initialCount={detailCount}
             initialSlotId={detailSlotId || undefined}
             conflictNotice={conflictNotice}
             onClearConflict={() => setConflictNotice('')}

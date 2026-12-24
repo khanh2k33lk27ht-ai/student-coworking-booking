@@ -32,6 +32,8 @@ function setup({ bookings = [], blocks = [], transitionError } = {}) {
   const log = [];
   const tx = { name: 'tx' };
   const repo = {
+    heldAt: async () => [],
+    blockTarget: async () => ({ seat_id:1, space_id:1 }),
     async findContext(db, { seatId, slotId, date }) {
       log.push(['findContext', db === tx ? 'tx' : 'pool']);
       if (!SEATS[seatId]) return null;
@@ -76,7 +78,7 @@ function setup({ bookings = [], blocks = [], transitionError } = {}) {
     state.bookings.find((b) => b.id === command.bookingId).status = 'CANCELLED';
   };
   const service = createOperationsService({
-    repo, db: { name: 'pool' }, withTx, transition, clock: () => NOW,
+    repo, db: { name: 'pool' }, withTx, transition, dispatch: async () => {}, clock: () => NOW,
     locks: { lockSpaces: lock('lockSpaces'), lockSeats: lock('lockSeats'), lockUsers: lock('lockUsers'), lockBookings: lock('lockBookings') },
   });
   return { state, log, transitions, service, handlers: createHandlers({ operations: service }) };

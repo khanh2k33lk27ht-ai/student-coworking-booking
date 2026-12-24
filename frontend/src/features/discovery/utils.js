@@ -88,12 +88,13 @@ export function groupSeatsByDesk(seats = []) {
 }
 
 /** Canonical TV3 -> TV4 handoff URL carrying seatId, slotId, date (plus spaceId for refresh reload). */
-export function buildBookingHandoffUrl({ seatId, slotId, date, spaceId }) {
+export function buildBookingHandoffUrl({ seatId, slotId, date, spaceId, slotCount }) {
   const params = new URLSearchParams({
     seatId: String(seatId),
     slotId: String(slotId),
     date: String(date),
   });
+  if (slotCount > 1) params.set('slotCount', String(slotCount));
   if (spaceId) params.set('spaceId', String(spaceId));
   return `/student/booking?${params.toString()}`;
 }

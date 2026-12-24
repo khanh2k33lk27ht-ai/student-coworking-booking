@@ -23,21 +23,23 @@ export async function readSlot(tx, { spaceId, slotId, date }) {
   return { startAt: row.start_at.toISOString(), endAt: row.end_at.toISOString() };
 }
 
-export async function readSeats(tx, { spaceId, seatId, startAt, userId, now }) {
+export async function readSeats(tx, { spaceId, seatId, startAt, endAt, userId, now, excludeOffer }) {
   const { rows } = await tx.query(`
     SELECT s.id AS "seatId", s.code AS "seatCode", d.id AS "deskId", d.code AS "deskCode",
       CASE WHEN NOT (s.is_active AND d.is_active) THEN 'INACTIVE'
            WHEN $2::timestamptz <= $3::timestamptz THEN 'PAST'
-           WHEN EXISTS (SELECT FROM maintenance_blocks WHERE active AND seat_id=s.id AND start_at=$2)
+           WHEN EXISTS (SELECT FROM maintenance_blocks WHERE active AND seat_id=s.id AND start_at >= $2 AND start_at < $7)
              THEN 'MAINTENANCE'
-           WHEN EXISTS (SELECT FROM bookings WHERE status=ANY($4) AND seat_id=s.id AND start_at=$2)
+           WHEN EXISTS (SELECT FROM booking_slots WHERE status=ANY($4) AND seat_id=s.id AND start_at >= $2 AND start_at < $7
+                        AND ($8::int IS NULL OR offer_id IS DISTINCT FROM $8))
              THEN 'BOOKED'
-           WHEN EXISTS (SELECT FROM bookings WHERE status=ANY($4) AND user_id=$5 AND start_at=$2)
+           WHEN EXISTS (SELECT FROM booking_slots WHERE status=ANY($4) AND user_id=$5 AND start_at >= $2 AND start_at < $7
+                        AND ($8::int IS NULL OR offer_id IS DISTINCT FROM $8))
              THEN 'STUDENT_SLOT_CONFLICT'
            ELSE 'AVAILABLE' END AS reason
     FROM seats s JOIN desks d ON d.id=s.desk_id
     WHERE d.space_id=$1 AND ($6::integer IS NULL OR s.id=$6)
-    ORDER BY d.id,s.id`, [spaceId, startAt, now, ACTIVE_BOOKING_STATUSES, userId, seatId]);
+    ORDER BY d.id,s.id`, [spaceId, startAt, now, [...ACTIVE_BOOKING_STATUSES, 'HELD'], userId, seatId, endAt, excludeOffer]);
   return rows.map(row => ({ ...row, available: row.reason === 'AVAILABLE' }));
 }
 
@@ -82,6 +84,9 @@ export async function saveTransition(tx, row, { status, reason, now, checkedInAt
     UPDATE bookings SET status=$2, reason=$3, updated_at=$4,
       checked_in_at=COALESCE($5,checked_in_at), checked_out_at=COALESCE($6,checked_out_at)
     WHERE id=$1 RETURNING *`, [row.id, status, reason, now, checkedInAt, checkedOutAt]);
+  await tx.query(`UPDATE booking_slots SET status=CASE
+    WHEN $2='COMPLETED' AND start_at > $3 THEN 'CANCELLED' ELSE $2 END
+    WHERE booking_id=$1`, [row.id, status, now]);
   return toBooking({ ...row, ...rows[0] });
 }
 

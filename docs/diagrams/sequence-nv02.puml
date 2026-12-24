@@ -1,0 +1,34 @@
+@startuml
+title NV02 - Xét chờ sau khi chỗ trống
+actor "Sinh viên" as S
+participant "BookingService / job" as B
+participant "WaitlistService" as W
+database PostgreSQL as DB
+S -> W : POST /waitlists
+W -> DB : khóa, xét hàng chờ và kiểm tra khả dụng
+W -> DB : lưu WAITING nếu hết chỗ, commit
+W --> S : 201 và vị trí tham khảo
+B -> DB : giải phóng chỗ, commit
+B -> W : afterRelease hoặc quét mỗi phút
+W -> DB : khóa phòng, ghế, người dùng, yêu cầu, đề nghị, slot
+W -> DB : thu hồi đề nghị hết hạn
+loop theo created_at, id
+  W -> DB : kiểm tra tài khoản, hạn mức và toàn bộ giờ
+  opt đủ điều kiện
+    W -> DB : OFFERED + HELD + thông báo
+  end
+end
+W -> DB : commit
+S -> W : GET /waitlists/me và /notifications
+W --> S : ghế, expiresAt và giờ máy chủ
+S -> W : accept, decline hoặc cancel
+W -> DB : khóa, đọc lại, xác minh chủ và thời hạn
+alt chấp nhận hợp lệ
+  W -> DB : tạo bookings, đổi HELD thành PENDING
+  W -> DB : ACCEPTED + thông báo, commit
+  W --> S : một mã đơn chờ duyệt
+else kết thúc không nhận chỗ
+  W -> DB : RELEASED + kết quả + thông báo, commit
+  W -> W : xét lại sau commit
+end
+@enduml

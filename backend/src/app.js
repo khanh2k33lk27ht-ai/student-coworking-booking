@@ -4,6 +4,7 @@ import { errorHandler,notFound } from './middleware/errors.js';
 import accountsRoutes from './modules/accounts/routes.js';
 import resourcesRoutes from './modules/resources/routes.js';
 import discoveryRoutes from './modules/discovery/routes.js';
+import waitlistRoutes from './modules/waitlist/routes.js';
 import bookingRoutes from './modules/booking/routes.js';
 import booking_managementRoutes from './modules/booking-management/routes.js';
 import check_in_outRoutes from './modules/check-in-out/routes.js';
@@ -28,6 +29,7 @@ export function createApp(){
   app.use('/api/v1', check_in_outRoutes);
   app.use('/api/v1', operationsRoutes);
   app.use('/api/v1', dashboardRoutes);
+  app.use('/api/v1', waitlistRoutes);
   app.use(notFound);
   app.use(errorHandler);
   return app;

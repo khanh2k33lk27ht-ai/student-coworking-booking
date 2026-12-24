@@ -465,6 +465,94 @@ export const operations = {
     ],
     "bodyRequired": false,
     "successStatus": 200
+  },
+  "joinWaitlist": {
+    "method": "POST",
+    "path": "/waitlists",
+    "module": "waitlist",
+    "owner": "NV02",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": true,
+    "successStatus": 201
+  },
+  "myWaitlists": {
+    "method": "GET",
+    "path": "/waitlists/me",
+    "module": "waitlist",
+    "owner": "NV02",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
+  },
+  "cancelWaitlist": {
+    "method": "POST",
+    "path": "/waitlists/{id}/cancel",
+    "module": "waitlist",
+    "owner": "NV02",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
+  },
+  "acceptOffer": {
+    "method": "POST",
+    "path": "/waitlist-offers/{id}/accept",
+    "module": "waitlist",
+    "owner": "NV02",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
+  },
+  "declineOffer": {
+    "method": "POST",
+    "path": "/waitlist-offers/{id}/decline",
+    "module": "waitlist",
+    "owner": "NV02",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
+  },
+  "adminWaitlists": {
+    "method": "GET",
+    "path": "/admin/waitlists",
+    "module": "waitlist",
+    "owner": "NV02",
+    "roles": [
+      "ADMIN"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
+  },
+  "notifications": {
+    "method": "GET",
+    "path": "/notifications",
+    "module": "waitlist",
+    "owner": "NV02",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
+  },
+  "readNotification": {
+    "method": "PATCH",
+    "path": "/notifications/{id}/read",
+    "module": "waitlist",
+    "owner": "NV02",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
   }
 };
 export function resolveOperation(id, pathParams={}, query={}) {

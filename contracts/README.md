@@ -1,5 +1,5 @@
-# API Contract v1.0 — chốt để code song song
-Nguồn chuẩn duy nhất: [openapi.json](openapi.json). Bản tích hợp dùng cùng hợp đồng v1 cho 42 operation. Mọi thay đổi phá contract cần TV1/2/3/4 và owner liên quan review. TV8 quản lý OpenAPI, TV3 API client, TV4 booking interface.
+# API Contract 1.1
+Nguồn chuẩn duy nhất: [openapi.json](openapi.json). Bản tích hợp dùng cùng hợp đồng v1 cho 50 operation (42 V1 và 8 NV02). Mọi thay đổi phá contract cần TV1/2/3/4 và owner liên quan review. TV8 quản lý OpenAPI, TV3 API client, TV4 booking interface.
 - REST prefix /api/v1; JSON UTF-8, camelCase DTO; SQL snake_case; ID integer dương.
 - Success: `{"data": ...}`; list phân trang: `{"data":[...],"meta":{"page":1,"limit":20,"total":0}}`; 201 tạo, 200 đọc/sửa/action; không 204 để đơn giản client.
 - Error: `{"code":"SEAT_UNAVAILABLE","message":"Ghế đã hết chỗ","details":{}}`; details tùy chọn, issues [{field,message}]. Không dùng 200 cho lỗi. 400 input, 401 login, 403 quyền/origin, 404 không tồn tại/không sở hữu, 409 trùng/state/conflict, 501 chưa làm. Xem Error enum và `x-error-codes` của từng operation trong OpenAPI. 
@@ -70,3 +70,18 @@ const handlers = {
 export default makeRouter('booking-management', handlers);
 ```
 Mỗi thành viên chỉ sửa module của mình; không tự sửa registry hoặc enum. Contract changes phải được review trước.
+
+## NV02
+
+| Method | Đường dẫn sau /api/v1 | operationId | Quyền |
+|---|---|---|---|
+| POST | /waitlists | joinWaitlist | STUDENT |
+| GET | /waitlists/me | myWaitlists | STUDENT |
+| POST | /waitlists/{id}/cancel | cancelWaitlist | Chủ yêu cầu |
+| POST | /waitlist-offers/{id}/accept | acceptOffer | Chủ đề nghị |
+| POST | /waitlist-offers/{id}/decline | declineOffer | Chủ đề nghị |
+| GET | /admin/waitlists | adminWaitlists | ADMIN, chỉ xem |
+| GET | /notifications | notifications | STUDENT |
+| PATCH | /notifications/{id}/read | readNotification | Chủ thông báo |
+
+Đăng ký nhận `{spaceId,date,slotId,slotCount?}`. Hai API getAvailability và createBooking nhận thêm slotCount tùy chọn từ 1 đến 4, mặc định 1. slotId là giờ đầu theo phòng, các giờ sau phải liên tiếp. Dùng id của đề nghị khi xác nhận hoặc từ chối, id yêu cầu khi hủy và id thông báo khi đánh dấu đã đọc. Các action không nhận body. Phân trang trả meta.serverNow, riêng admin có counts, expiredOffers, averageWaitSeconds, acceptanceRate. Truy vấn admin nhận q, date, spaceId, status. Các danh sách chờ ưu tiên hiển thị OFFERED rồi ID giảm dần. Thứ tự xét FIFO độc lập với thứ tự hiển thị.

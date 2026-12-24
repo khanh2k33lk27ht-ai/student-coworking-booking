@@ -99,3 +99,7 @@ Các ca tự động đã chạy lại tại `c907ca8`. Kiểm UI/DB ban đầu 
 - **Not run** trên máy vật lý khác, Node 22, trình duyệt khác hoặc thiết bị di động thật. Đã dùng clone mới cùng máy và thay đổi viewport.
 - **Not run** cho tải lớn, nhiều replica, hosting công khai và mọi nhánh lỗi trên từng màn hình.
 - **Không có ca Blocked** trong bốn E2E. Các kết quả starter và ảnh fixture trong tài liệu module thuộc các mốc cũ.
+
+## Bổ sung NV02 ngày 25/12/2026
+
+Xem [báo cáo riêng](nv02.md) cho AC02.1–10, build, trình duyệt và regression trên workspace phát triển từ main 5d5cc5c. Số liệu V1 ở trên thuộc các lần nghiệm thu trước.

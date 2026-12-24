@@ -1,3 +1,4 @@
+import { heldAt } from '../waitlist/repository.js';
 import { getPool } from '../../config/database.js';
 import { CONFIG } from '../../../../contracts/domain.js';
 
@@ -54,6 +55,12 @@ export const defaultDb = { query: (...args) => getPool().query(...args) };
 
 export function createMaintenanceRepository() {
   return {
+    heldAt,
+    async blockTarget(db, id) {
+      const { rows } = await db.query(`SELECT mb.seat_id,d.space_id FROM maintenance_blocks mb
+        JOIN seats s ON s.id=mb.seat_id JOIN desks d ON d.id=s.desk_id WHERE mb.id=$1`, [id]);
+      return rows[0];
+    },
     /** Ghế → bàn → không gian, cùng slot và khung giờ UTC suy ra từ ngày local + slot. null nếu ghế không tồn tại. */
     async findContext(db, { seatId, slotId, date }) {
       const { rows } = await db.query(
@@ -95,7 +102,7 @@ export function createMaintenanceRepository() {
     async findHoldingBookings(db, { seatId, startAt }) {
       const { rows } = await db.query(
         `${BOOKING_SELECT}
-         WHERE b.seat_id = $1 AND b.start_at = $2 AND b.status IN ('PENDING', 'CONFIRMED', 'IN_USE')
+         WHERE b.seat_id = $1 AND b.start_at <= $2 AND b.end_at > $2 AND b.status IN ('PENDING', 'CONFIRMED', 'IN_USE')
          ORDER BY b.id`,
         [seatId, startAt],
       );

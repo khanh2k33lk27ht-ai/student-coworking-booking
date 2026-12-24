@@ -1,3 +1,4 @@
+import { afterRelease, revokeForMaintenance } from '../waitlist/service.js';
 import { AppError } from '../../http/respond.js';
 import { withTransaction } from '../../config/database.js';
 import { BOOKING_ACTION, BOOKING_STATUS, CONFIG } from '../../../../contracts/domain.js';
@@ -62,6 +63,7 @@ export function createOperationsService({
   withTx = withTransaction,
   locks = { lockSpaces, lockSeats, lockUsers, lockBookings },
   transition = transitionBooking,
+  dispatch = afterRelease,
   clock = () => new Date(),
 } = {}) {
   return {
@@ -88,7 +90,7 @@ export function createOperationsService({
       const { seatId, slotId, date } = input;
       const reason = requireText(input.reason, 'body/reason');
       const expected = sortedIds(input.expectedAffectedBookingIds);
-      return withTx(async (tx) => {
+      const result = await withTx(async (tx) => {
         // 1. Đọc sơ bộ (chưa khóa) để biết space; 2. khóa space → seat; 3. đọc lại + kiểm giờ bằng clock sau khóa.
         const pre = await repo.findContext(tx, { seatId, slotId, date });
         if (!pre) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy ghế');
@@ -109,9 +111,11 @@ export function createOperationsService({
 
         // 4. Khóa user → booking theo ID tăng, hủy từng đơn qua TV4 trong cùng tx, rồi tạo block.
         // The block's created_by FK also takes a user lock. Acquire it in the same order.
-        await locks.lockUsers(tx, [actor.id, ...affected.map((b) => b.userId)]);
+        const held = await repo.heldAt(tx, seatId, startAt);
+        await locks.lockUsers(tx, [actor.id, ...affected.map((b) => b.userId), ...held.map(w => w.user_id)]);
         await locks.lockBookings(tx, actual);
         checkContext(ctx, { date }, options.now ?? clock());
+        await revokeForMaintenance(tx, held, options.now ?? clock());
         for (const bookingId of actual) {
           await transition({ bookingId, action: BOOKING_ACTION.CANCEL_BY_MAINTENANCE, reason }, actor, { tx, now: options.now });
         }
@@ -124,12 +128,23 @@ export function createOperationsService({
           throw error;
         }
       });
+      await dispatch(options);
+      return result;
     },
 
     /** PATCH /admin/maintenance/{id}/release — không phục hồi đơn; gỡ lặp → 409. */
     async releaseMaintenance(blockId, _actor) {
-      const block = await repo.releaseActive(db, blockId);
-      if (block) return block;
+      const block = await withTx(async tx => {
+        const target = await repo.blockTarget(tx, blockId);
+        if (!target) return null;
+        await locks.lockSpaces(tx, [target.space_id]);
+        await locks.lockSeats(tx, [target.seat_id]);
+        return repo.releaseActive(tx, blockId);
+      });
+      if (block) {
+        await dispatch();
+        return block;
+      }
       if (await repo.exists(db, blockId)) throw new AppError(409, 'INVALID_STATE', 'Bảo trì đã được gỡ');
       throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy bảo trì');
     },

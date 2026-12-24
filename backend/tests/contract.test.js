@@ -23,7 +23,7 @@ test('registry = OpenAPI, enums match',()=>{
  assert.deepEqual(operations,registry);
  assert.deepEqual(Object.values(BOOKING_STATUS),spec.components.schemas.BookingStatus.enum);
  assert.deepEqual(Object.values(ROLE),spec.components.schemas.Role.enum);
- assert.equal(new Set(Object.values(operations).filter(x=>x.module!=='system').map(x=>x.module)).size,8);
+ assert.equal(new Set(Object.values(operations).filter(x=>x.module!=='system').map(x=>x.module)).size,9);
 });
 test('Postman covers each v1 method and path once', async () => {
  const postman = JSON.parse(await readFile(new URL('../../contracts/postman-collection.json',import.meta.url),'utf8'));

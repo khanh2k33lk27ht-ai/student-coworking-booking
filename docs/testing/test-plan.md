@@ -64,3 +64,7 @@ Bảng này là kế hoạch; số ca thực tế ghi trong test-report, không 
 | Medium | Sai thông báo/mã lỗi, UI sai nhưng dùng được | Lỗi 409 hiện sai nội dung |
 | Low | Chính tả, bố cục | Căn lề, nhãn |
 Quy trình: ghi BUG → gán owner module → sửa trong PR → retest bằng chính ca gốc → cập nhật trạng thái và SHA retest.
+
+## Phần mở rộng NV02
+
+Đối chiếu [FR02](../srs/nv02.md) và [AC02](nv02.md). Dùng database thử nghiệm riêng, chạy cả nhánh nâng cấp từ 001 đã có dữ liệu và khởi tạo mới. Kiểm tra khóa ở nhiều kết nối, tranh một ghế từ hai tiến trình, giới hạn giờ giữa hai phòng và rollback khi ghi thông báo lỗi. [E2E-05](../../tests/README.md#e2e-05--nv02) bao phủ các API mới và hành trình trình duyệt.

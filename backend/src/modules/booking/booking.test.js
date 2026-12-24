@@ -67,7 +67,7 @@ test('BookingService PostgreSQL', { skip: !url && 'Set TV4_TEST_DATABASE_URL to 
   process.env.DATABASE_URL = local.href;
   const pool = getPool();
   assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name, schema);
-  for (const path of ['migrations/001_initial.sql', 'seeds/001_resources.sql'])
+  for (const path of ['migrations/001_initial.sql', 'migrations/002_waitlist.sql', 'seeds/001_resources.sql'])
     await pool.query(await readFile(new URL('../../../../database/' + path, import.meta.url), 'utf8'));
   await pool.query(`
     INSERT INTO users(email,full_name,password_hash,role) VALUES

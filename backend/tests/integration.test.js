@@ -70,6 +70,7 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
   const pool = getPool();
   assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name, schema);
   await pool.query(await file('database/migrations/001_initial.sql'));
+  await pool.query(await file('database/migrations/002_waitlist.sql'));
   await pool.query(await file('database/seeds/001_resources.sql'));
   const password = randomUUID();
   const email = 'qa-admin@example.invalid';
@@ -301,6 +302,68 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
   await runScenarios(t, {
     admin, a, b, date, student, other, approve, state, credentials,
     setTime: time => clock.setTime(at(time)),
+  });
+
+  await t.test('NV02 HTTP · ownership, FIFO, notification, accept once, approve and maintenance', async () => {
+    const day = new Date(Date.parse(date) + 86400000).toISOString().slice(0,10);
+    const body = { date:day, spaceId:1, slotId:1, slotCount:2 };
+    const join = who => who('joinWaitlist', { body });
+    const mine = async who => (await who('myWaitlists')).data[0];
+    const block = (seatId, slotId=1, expectedAffectedBookingIds=[]) => admin('createMaintenance', {
+      body:{ date:day, slotId, seatId, reason, confirm:true, expectedAffectedBookingIds },
+    });
+    await a('joinWaitlist', { body:{ ...body, userId:other }, status:400 });
+    await a('joinWaitlist', { body, status:409, code:'SEAT_AVAILABLE' });
+    const blocks = [];
+    for (const seat of [1,2,3]) blocks.push((await block(seat)).data.block);
+    const first = (await join(a)).data;
+    assert.equal(first.status, 'WAITING');
+    await a('joinWaitlist', { body, status:409, code:'DUPLICATE_WAITLIST' });
+    assert.equal((await join(b)).data.position, 2);
+    await b('cancelWaitlist', { id:first.id, status:404 });
+    await admin('releaseMaintenance', { id:blocks[0].id });
+    const offered = await mine(a);
+    assert.equal(offered.status, 'OFFERED');
+    assert.equal((await mine(b)).status, 'WAITING');
+    assert.equal(offered.email, undefined);
+    const id = offered.offerId;
+    await b('acceptOffer', { id, status:404 });
+    await b('declineOffer', { id, status:404 });
+    await b('createBooking', { body:{ seatId:1, date:day, slotId:2 }, status:409, code:'SEAT_UNAVAILABLE' });
+    const notice = (await a('notifications')).data[0];
+    await b('readNotification', { id:notice.id, status:404 });
+    assert.ok((await a('readNotification', { id:notice.id })).data.readAt);
+    assert.equal((await a('declineOffer', { id })).data.status, 'DECLINED');
+    const next = await mine(b);
+    assert.equal(next.status, 'OFFERED');
+    const accepts = await Promise.all([1,2].map(() => b('acceptOffer', { id:next.offerId, status:[200,409] })));
+    assert.equal(accepts.filter(r => r.data).length, 1);
+    const accepted = accepts.find(r => r.data).data;
+    await b('acceptOffer', { id:next.offerId, status:409 });
+    const order = (await b('getMyBooking', { id:accepted.bookingId })).data;
+    assert.equal(order.status,'PENDING');
+    assert.equal(order.code,accepted.bookingCode);
+    assert.equal(Date.parse(order.endAt)-Date.parse(order.startAt),7200000);
+    await approve(order.id);
+    const item = (await join(a)).data;
+    await a('cancelWaitlist', { id:item.id });
+    await join(a);
+    await block(1,2,[order.id]);
+    assert.equal(await state(order.id),'CANCELLED');
+    const stats = (await admin('adminWaitlists', { query:{ spaceId:1,date:day } })).meta;
+    assert.equal(stats.acceptanceRate,0.5);
+    assert.equal(stats.expiredOffers,0);
+    assert.ok(stats.averageWaitSeconds >= 0);
+    assert.deepEqual(stats.counts,{ WAITING:1, ACCEPTED:1, DECLINED:1, CANCELLED:1, EXPIRED:0, OFFERED:0 });
+    await admin('adminPatchSeat', { id:2, body:{ isActive:false }, status:409 });
+    await admin('releaseMaintenance', { id:blocks[1].id });
+    await admin('adminPatchSeat', { id:2, body:{ isActive:false }, status:409, code:'RESOURCE_IN_USE' });
+    assert.equal((await mine(a)).status,'OFFERED');
+    await admin('adminSetUserStatus', { id:student, body:{ isActive:false } });
+    await a('acceptOffer', { id:(await admin('adminWaitlists')).data[0].offerId, status:401 });
+    assert.equal((await admin('adminWaitlists')).meta.counts.EXPIRED,1);
+    await admin('adminSetUserStatus', { id:student, body:{ isActive:true } });
+    await a('login', { body:credentials(0) });
   });
 
   await t.test('TV1 profile, role and token revocation', async () => {

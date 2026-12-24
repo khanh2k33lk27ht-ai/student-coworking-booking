@@ -10,3 +10,7 @@
 | Context và sự kiện | AuthContext cung cấp phiên cho AppLayout và RouteGuard, client thông báo khi phiên hết hạn. | Quyền và ownership vẫn được xác minh ở backend. Không có event bus hoặc lớp Strategy riêng. |
 
 Thứ tự khóa và sơ đồ trạng thái nằm trong [BookingService](../contracts/booking-service.md). Tra cứu chỉ còn chỗ trống dùng một lần đồng bộ chung trước khi gọi TV4 cho từng không gian ứng viên. Chi phí kiểm tra ghế còn phụ thuộc số phòng, chưa benchmark ở quy mô lớn.
+
+## NV02
+
+[WaitlistService](../backend/src/modules/waitlist/service.js) dùng cùng [quản lý ghế theo giờ](../backend/src/modules/booking/inventory.js) với BookingService. Một đơn tổng điều khiển cả phiên qua state machine V1. Hai lớp bảo vệ đồng thời là thứ tự khóa và unique index trong [002](../database/migrations/002_waitlist.sql). FIFO xét dưới khóa phòng. Sau commit, sự kiện giải phóng kích hoạt xét lại. Job 60 giây bù cho sự kiện bị lỡ. Xem [trình tự](diagrams/sequence-nv02.puml) và [thứ tự khóa](../contracts/booking-service.md).

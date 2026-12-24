@@ -6,14 +6,16 @@
 |---|---|---|---|
 | [frontend](frontend/) | Giao diện sinh viên và quản trị viên | React 18, React Router 6, Vite 6 | 5173 |
 | [backend](backend/) | REST API, xác thực và đồng bộ trạng thái đơn | Node.js, Express 4 | 3000 |
-| [database](database/) | Lược đồ 10 bảng và dữ liệu mẫu | PostgreSQL | 5432 |
+| [database](database/) | Lược đồ 14 bảng và dữ liệu mẫu | PostgreSQL | 5432 |
 | [contracts](contracts/) | Đặc tả API và bộ request kiểm thử | [OpenAPI](contracts/openapi.json), [Postman](contracts/postman-collection.json) | — |
 
 ## Chạy nhanh
 
 Cần **Node.js 22 trở lên**, npm và PostgreSQL đang chạy. Dùng PowerShell tại thư mục gốc của dự án. Trên macOS hoặc Linux, dùng `npm` thay cho `npm.cmd`.
 
-**Nếu máy đã có dữ liệu và cấu hình**, chuyển thẳng đến [Khởi động ứng dụng](#khởi-động-ứng-dụng).
+**Nâng cấp từ V1**. Dừng backend, sao lưu và kiểm tra đúng database trong `backend/.env`. Chạy `npm.cmd run db:migrate` một lần nếu mới áp dụng 001. DB mới dùng `db:init` đã gồm 001 và 002. Xem [hướng dẫn nâng cấp và phục hồi](docs/deployment-guide.md#nâng-cấp-nv02).
+
+**Đã có schema NV02 và cấu hình**. Chuyển đến [Khởi động ứng dụng](#khởi-động-ứng-dụng).
 
 ### 1. Cài đặt lần đầu
 
@@ -78,9 +80,19 @@ Dùng `Ctrl+C` ở từng terminal để dừng. Dữ liệu vẫn được lưu
 3. **Sinh viên** tải lại [Đơn của tôi](http://localhost:5173/student/bookings). Đơn đã duyệt có trạng thái `CONFIRMED`. Để thử hủy, hủy trước giờ bắt đầu và kiểm tra lại ghế trống.
 4. Nếu giữ đơn, **quản trị viên** dùng mã tại [Nhận và trả chỗ](http://localhost:5173/admin/check-in-out) khi đến giờ. Để xem đơn ngày mai trên [Tổng quan](http://localhost:5173/admin/dashboard), chọn khoảng ngày bao gồm ngày mai.
 
+## Demo NV02
+
+1. Trên DB demo, admin mở **Tài nguyên** và tạo một phòng có một bàn, một ghế và các khung liên tiếp 14–15h, 15–16h. Dùng ba hồ sơ trình duyệt riêng cho admin và hai sinh viên.
+2. Sinh viên 1 chọn ngày mai, phòng vừa tạo, giờ bắt đầu 14h, kết thúc 16h. Đặt ghế và giữ đơn PENDING.
+3. Sinh viên 2 chọn cùng khoảng, nhấn **Tham gia danh sách chờ** và xác nhận. Mở [Danh sách chờ của tôi](http://localhost:5173/student/waitlists). WAITING chưa giữ chỗ.
+4. Sinh viên 1 hủy đơn. Sinh viên 2 nhận đề nghị cho cả hai giờ. Màn hình tự cập nhật sau khoảng 10 giây hoặc bấm **Làm mới**. Chấp nhận trong 5 phút và trước giờ học, mở mã đơn vừa tạo. Admin duyệt trong **Quản lý đơn**.
+5. Admin xem [thống kê và lịch sử](http://localhost:5173/admin/waitlists). Để thử FIFO, cho thêm một tài khoản sinh viên đăng ký chờ trước bước 4, sau đó để người đầu từ chối hoặc hết hạn. Job quét mỗi phút.
+
+Hạn mức 6 giờ/người/ngày gồm cả giờ đang giữ và đã sử dụng. Xem [SRS và use case NV02](docs/srs/nv02.md), [báo cáo AC02](docs/testing/nv02.md) và [kịch bản kiểm thử](tests/README.md).
+
 ## Vòng đời đơn đặt chỗ
 
-Mỗi đơn giữ một ghế trong 60 phút, bắt đầu vào giờ tròn theo giờ Việt Nam. Sinh viên có thể đặt từ hôm nay đến 7 ngày tới, trước giờ bắt đầu. Mỗi sinh viên chỉ được giữ một chỗ trong cùng khung giờ.
+Mỗi đơn giữ một ghế trong 1–4 giờ liên tiếp, bắt đầu vào giờ tròn theo giờ Việt Nam. Sinh viên có thể đặt từ hôm nay đến 7 ngày tới, trước giờ bắt đầu. Mỗi sinh viên chỉ được giữ một chỗ trong cùng khung giờ.
 
 | Trạng thái | Khi nào xảy ra |
 |---|---|

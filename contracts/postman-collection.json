@@ -2,7 +2,7 @@
   "info": {
     "name": "Student Coworking — API Contract v1",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Dùng cookie jar, sửa date/email/password/code/id trước test. Không có dữ liệu mật khẩu thật. Các endpoint nghiệp vụ là hợp đồng, chưa triển khai."
+    "description": "Dùng cookie phiên và Origin. Đặt date, id và thông tin đăng nhập theo môi trường."
   },
   "variable": [
     {
@@ -877,6 +877,137 @@
             "header": [],
             "url": "{{baseUrl}}/admin/stats",
             "description": "Hợp đồng getStats; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        }
+      ]
+    },
+    {
+      "name": "NV02 - waitlist",
+      "item": [
+        {
+          "name": "joinWaitlist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/waitlists",
+            "description": "Đăng ký chờ khi hết chỗ",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"spaceId\": 1,\n  \"date\": \"{{date}}\",\n  \"slotId\": 1,\n  \"slotCount\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "myWaitlists",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/waitlists/me",
+            "description": "Danh sách chờ của tôi"
+          }
+        },
+        {
+          "name": "cancelWaitlist",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/waitlists/{{id}}/cancel",
+            "description": "Hủy yêu cầu đang chờ hoặc giữ"
+          }
+        },
+        {
+          "name": "acceptOffer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/waitlist-offers/{{id}}/accept",
+            "description": "Xác nhận trước hạn để tạo đơn PENDING"
+          }
+        },
+        {
+          "name": "declineOffer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/waitlist-offers/{{id}}/decline",
+            "description": "Từ chối và nhường chỗ"
+          }
+        },
+        {
+          "name": "adminWaitlists",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/admin/waitlists",
+            "description": "Theo dõi FIFO và các tổng theo bộ lọc"
+          }
+        },
+        {
+          "name": "notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/notifications",
+            "description": "Thông báo cá nhân"
+          }
+        },
+        {
+          "name": "readNotification",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "{{origin}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/notifications/{{id}}/read",
+            "description": "Đánh dấu đã đọc"
           }
         }
       ]
