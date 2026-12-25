@@ -596,6 +596,24 @@
             "url": "{{baseUrl}}/me/booking-quota?date={{date}}",
             "description": "Hạn mức 6 giờ/ngày của sinh viên đăng nhập. Phiên STUDENT."
           }
+        },
+        {
+          "name": "getExtensionEligibility",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/bookings/{{id}}/extension-eligibility",
+            "description": "Kiểm tra điều kiện gia hạn"
+          }
+        },
+        {
+          "name": "extendBooking",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings/{{id}}/extend",
+            "description": "Gia hạn ghế đang sử dụng thêm 60 phút"
+          }
         }
       ]
     },

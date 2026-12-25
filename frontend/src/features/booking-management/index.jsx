@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
+import Extension from './Extension.jsx';
 import { request } from '../../services/api.js';
 
 import { BOOKING_STATUS, CONFIG } from '../../../../contracts/domain.js';
@@ -147,6 +148,15 @@ export default function BookingManagementPage() {
   }
 
   const totalPages = Math.max(1, Math.ceil((meta.total || 0) / (meta.limit || 20)));
+  // Reload once at the end of the active slot so the successor can be extended.
+  useEffect(() => {
+    const ends = items.map(item => item.booking ?? item)
+      .filter(b => b.status === 'IN_USE').map(b => Date.parse(b.endAt));
+    if (!ends.length) return;
+    const timer = setTimeout(() => setRevision(v => v + 1), Math.max(5000, Math.min(...ends) - Date.now() + 500));
+    return () => clearTimeout(timer);
+  }, [items]);
+
   const now = new Date();
 
   return (
@@ -295,7 +305,9 @@ export default function BookingManagementPage() {
 
                 return (
                   <tr key={b.id} style={{ borderBottom: '1px solid #f3f4f6' }}>
-                    <td data-label="Mã đơn" style={{ padding: 12, fontWeight: 600 }}>{b.code}</td>
+                    <td data-label="Mã đơn" style={{ padding: 12, fontWeight: 600 }}>{b.code}
+                      {b.extensionCount > 0 && <div style={{ fontSize: 12 }}>Gia hạn lần {b.extensionCount} · Mã gốc {b.sessionCode}</div>}
+                    </td>
                     {isAdmin && (
                       <td data-label="Sinh viên" style={{ padding: 12 }}>
                         <div>{student?.fullName}</div>
@@ -311,6 +323,8 @@ export default function BookingManagementPage() {
                     <td data-label="Thời gian" style={{ padding: 12 }}>{formatRange(b.startAt, b.endAt)}</td>
                     <td data-label="Trạng thái" style={{ padding: 12 }}>
                       <StatusBadge status={b.status} />
+                      {b.status === 'IN_USE' && b.sessionEndAt !== b.endAt && b.sessionExtensions > 0 &&
+                        <div>Đã gia hạn đến {new Date(b.sessionEndAt).toLocaleTimeString('vi-VN', { timeZone, hour: '2-digit', minute: '2-digit' })}</div>}
                     </td>
                     <td data-label="Lý do" style={{ padding: 12, color: '#4b5563', maxWidth: 200 }}>{b.reason || '-'}</td>
                     <td data-label="Thao tác" style={{ padding: 12 }}>
@@ -322,6 +336,11 @@ export default function BookingManagementPage() {
                         >
                           Chi tiết
                         </button>
+                        {!isAdmin && b.status === 'IN_USE' &&
+                          <Extension booking={b} disabled={submitting} onSuccess={text => {
+                            setFeedback({ type: 'success', text });
+                            loadBookings();
+                          }} />}
                         {canCancel && (
                           <button
                             disabled={submitting}
@@ -412,6 +431,12 @@ export default function BookingManagementPage() {
             <p><strong>Không gian:</strong> {detailBooking.spaceName}</p>
             <p><strong>Vị trí:</strong> Bàn {detailBooking.deskCode} - Ghế {detailBooking.seatCode}</p>
             <p><strong>Thời gian:</strong> {formatRange(detailBooking.startAt, detailBooking.endAt)}</p>
+            {(detailBooking.sessionExtensions > 0 || detailBooking.extensionCount > 0) && <>
+              <p><strong>Phiên {detailBooking.sessionCode}</strong> · {detailBooking.sessionExtensions} lần gia hạn còn hiệu lực hoặc đã dùng</p>
+              <p>{formatRange(detailBooking.sessionStartAt, detailBooking.sessionEndAt)}</p>
+              {detailBooking.extendedAt && <p>Gia hạn lần {detailBooking.extensionCount} lúc {new Date(detailBooking.extendedAt).toLocaleString('vi-VN', { timeZone })}</p>}
+              <p>Dùng mã gốc để trả chỗ. Các giờ gia hạn chưa bắt đầu sẽ được hủy khi trả chỗ sớm.</p>
+            </>}
             <p><strong>Lý do:</strong> {detailBooking.reason || 'Không có'}</p>
             <p><strong>Check-in:</strong> {detailBooking.checkedInAt ? new Date(detailBooking.checkedInAt).toLocaleString('vi-VN', { timeZone }) : '-'}</p>
             <p><strong>Check-out:</strong> {detailBooking.checkedOutAt ? new Date(detailBooking.checkedOutAt).toLocaleString('vi-VN', { timeZone }) : '-'}</p>
