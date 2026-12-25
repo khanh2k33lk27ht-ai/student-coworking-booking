@@ -1,0 +1,147 @@
+@startuml erd-v1.1
+title StudySpace — Entity Relationship Diagram (PostgreSQL v1.1 · Migrations 001 & 002)
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam entity {
+  BackgroundColor #F8FAFC
+  BorderColor #A6192E
+  ArrowColor #334155
+  FontColor #0F172A
+}
+
+entity users {
+  *id : integer <<PK>>
+  --
+  *email : text <<UQ>>
+  *password_hash : text
+  *full_name : text
+  *role : text (STUDENT | ADMIN)
+  *is_active : boolean
+  *token_version : integer
+  *created_at : timestamptz
+}
+
+entity spaces {
+  *id : integer <<PK>>
+  --
+  code : varchar(20) <<UQ, v1.1>>
+  *name : text <<UQ>>
+  *location : text
+  *space_type : varchar(20) <<v1.1>>
+  *layout_type : varchar(20) <<v1.1>>
+  building : text <<v1.1>>
+  floor : integer <<v1.1, -5..99>>
+  description : text
+  rules : text
+  *opens_at : time
+  *closes_at : time
+  *is_active : boolean
+}
+
+entity desks {
+  *id : integer <<PK>>
+  --
+  *space_id : integer <<FK, UQ1>>
+  *code : text <<UQ1>>
+  *is_active : boolean
+}
+
+entity seats {
+  *id : integer <<PK>>
+  --
+  *desk_id : integer <<FK, UQ1>>
+  *code : text <<UQ1>>
+  *is_active : boolean
+}
+
+entity amenities {
+  *id : integer <<PK>>
+  --
+  *name : text <<UQ>>
+  *is_active : boolean
+}
+
+entity space_amenities {
+  *space_id : integer <<PK, FK>>
+  *amenity_id : integer <<PK, FK>>
+}
+
+entity time_slots {
+  *id : integer <<PK>>
+  --
+  *space_id : integer <<FK, UQ1>>
+  *start_local : time <<UQ1>>
+  *end_local : time
+  *is_active : boolean
+}
+
+entity bookings {
+  *id : integer <<PK>>
+  --
+  *code : text <<UQ>>
+  *user_id : integer <<FK, IDX>>
+  *seat_id : integer <<FK>>
+  *slot_id : integer <<FK>>
+  *start_at : timestamptz <<IDX>>
+  *end_at : timestamptz
+  *status : text
+  reason : text
+  checked_in_at : timestamptz
+  checked_out_at : timestamptz
+  *created_at : timestamptz
+}
+
+entity maintenance_blocks {
+  *id : integer <<PK>>
+  --
+  *seat_id : integer <<FK>>
+  *created_by : integer <<FK>>
+  *start_at : timestamptz
+  *end_at : timestamptz
+  *reason : text
+  *active : boolean
+  released_at : timestamptz
+  *created_at : timestamptz
+}
+
+entity violation_reports {
+  *id : integer <<PK>>
+  --
+  *booking_id : integer <<FK>>
+  *reporter_id : integer <<FK>>
+  resolved_by : integer <<FK>>
+  *description : text
+  *status : text (OPEN | RESOLVED)
+  resolution_note : text
+  *created_at : timestamptz
+  resolved_at : timestamptz
+}
+
+entity schema_migrations <<v1.1 tracking>> {
+  *name : text <<PK>>
+  --
+  *applied_at : timestamptz
+}
+
+spaces ||--o{ desks : "có"
+desks ||--o{ seats : "gồm"
+spaces ||--o{ time_slots : "mở khung giờ"
+spaces ||--o{ space_amenities
+amenities ||--o{ space_amenities
+users ||--o{ bookings : "đặt"
+seats ||--o{ bookings : "được đặt"
+time_slots ||--o{ bookings : "thuộc khung"
+seats ||--o{ maintenance_blocks : "bị bảo trì"
+users ||--o{ maintenance_blocks : "tạo bởi ADMIN"
+bookings ||--o{ violation_reports : "bị báo cáo"
+users ||--o{ violation_reports : "báo / xử lý"
+
+note bottom of bookings
+  Partial Unique Indexes:
+  1) bookings_active_seat_slot(seat_id, start_at)
+  2) bookings_active_user_slot(user_id, start_at)
+  Index v1.1: bookings_user_start_idx(user_id, start_at)
+end note
+@enduml

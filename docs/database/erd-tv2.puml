@@ -1,8 +1,13 @@
 @startuml
 hide circle
 skinparam linetype ortho
-entity users { *id : integer <<PK>> }
-entity spaces { *id : integer <<PK>>
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+entity users {
+  *id : integer <<PK>>
+}
+entity spaces {
+  *id : integer <<PK>>
   --
   name : text <<UQ>>
   location : text
@@ -10,34 +15,40 @@ entity spaces { *id : integer <<PK>>
   closes_at : time
   is_active : boolean
 }
-entity desks { *id : integer <<PK>>
+entity desks {
+  *id : integer <<PK>>
   --
   space_id : integer <<FK>>
   code : text
   is_active : boolean
 }
-entity seats { *id : integer <<PK>>
+entity seats {
+  *id : integer <<PK>>
   --
   desk_id : integer <<FK>>
   code : text
   is_active : boolean
 }
-entity amenities { *id : integer <<PK>>
+entity amenities {
+  *id : integer <<PK>>
   --
   name : text <<UQ>>
   is_active : boolean
 }
-entity space_amenities { *space_id : integer <<PK,FK>>
+entity space_amenities {
+  *space_id : integer <<PK,FK>>
   *amenity_id : integer <<PK,FK>>
 }
-entity time_slots { *id : integer <<PK>>
+entity time_slots {
+  *id : integer <<PK>>
   --
   space_id : integer <<FK>>
   start_local : time
   end_local : time
   is_active : boolean
 }
-entity bookings { *id : integer <<PK>>
+entity bookings {
+  *id : integer <<PK>>
   --
   user_id : integer <<FK>>
   seat_id : integer <<FK>>
@@ -46,7 +57,8 @@ entity bookings { *id : integer <<PK>>
   end_at : timestamptz
   status : text
 }
-entity maintenance_blocks { *id : integer <<PK>>
+entity maintenance_blocks {
+  *id : integer <<PK>>
   --
   seat_id : integer <<FK>>
   created_by : integer <<FK>>
@@ -54,7 +66,8 @@ entity maintenance_blocks { *id : integer <<PK>>
   end_at : timestamptz
   active : boolean
 }
-entity violation_reports { *id : integer <<PK>>
+entity violation_reports {
+  *id : integer <<PK>>
   --
   booking_id : integer <<FK>>
   reporter_id : integer <<FK>>

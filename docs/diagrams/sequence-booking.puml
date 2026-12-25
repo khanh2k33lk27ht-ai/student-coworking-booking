@@ -1,0 +1,53 @@
+@startuml sequence-booking
+title StudySpace — Sequence: Đặt chỗ chống tranh chấp & kiểm tra hạn mức 6 giờ/ngày (TV4 + BR11)
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam sequence {
+  ArrowColor #334155
+  LifeLineBorderColor #64748B
+  ParticipantBorderColor #A6192E
+  ParticipantBackgroundColor #F8FAFC
+  ActorBorderColor #A6192E
+}
+
+actor "Sinh viên" as SV
+participant "UI Đặt chỗ\n(TV4 React)" as UI
+participant "Router + Guard\n(TV1 / OpenAPI)" as API
+participant "BookingService\n(TV4 + BR11)" as BS
+database "PostgreSQL" as DB
+
+SV -> UI : Xem lại ghế, bấm Xác nhận đặt chỗ
+UI -> API : POST /api/v1/bookings {seatId, slotId, date}
+API -> API : Kiểm Origin, JWT HttpOnly,\nrole STUDENT, validate OpenAPI
+alt Không hợp lệ
+  API --> UI : 400 / 401 / 403 {code, message}
+  UI --> SV : Thông báo lỗi / chuyển về /auth
+else Hợp lệ
+  API -> BS : createBooking({seatId, slotId, date}, req.user)
+  BS -> DB : BEGIN TRANSACTION
+  BS -> DB : Tìm spaceId từ seatId
+  BS -> DB : SELECT ... FOR UPDATE theo thứ tự\nspaces -> seats -> users (ID tăng dần)
+  BS -> DB : Kiểm tra tài nguyên active, slot thuộc phòng,\nkhung [hôm nay..+7], startAt > now
+  BS -> DB : Đếm đơn tính hạn mức trong ngày VN\n(bookings_user_start_idx · BR11)
+  alt usedSlots >= 6
+    BS -> DB : ROLLBACK
+    BS --> API : AppError 409 DAILY_BOOKING_LIMIT_EXCEEDED\n(details.quota)
+    API --> UI : 409 + hạn mức 6/6 giờ
+    UI --> SV : Cảnh báo đã đủ 6 giờ trong ngày
+  else Dưới hạn mức
+    BS -> DB : Kiểm maintenance_blocks.active,\nghế đang giữ & trùng giờ cá nhân
+    alt Có bảo trì hoặc xung đột chỗ/giờ
+      BS -> DB : ROLLBACK
+      BS --> API : AppError 409 (MAINTENANCE_BLOCKED /\nSEAT_UNAVAILABLE / STUDENT_SLOT_CONFLICT)
+      API --> UI : 409 {code, message}
+      UI --> SV : Báo lý do & nút quay lại sơ đồ đúng phòng/giờ
+    else Hợp lệ & trống chỗ
+      BS -> DB : INSERT bookings (code = BK-..., status = PENDING)\n[2 partial unique index chặn race cuối]
+      BS -> DB : COMMIT
+      BS --> API : Booking DTO
+      API --> UI : 201 {data: Booking}
+      UI --> SV : Chuyển /student/bookings & hiển thị mã đơn
+    end
+  end
+end
+@enduml

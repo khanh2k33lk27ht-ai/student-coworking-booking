@@ -1,0 +1,103 @@
+@startuml use-case
+title StudySpace — Sơ đồ Use Case tổng thể (v1.1)
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #F8FAFC
+  BorderColor #A6192E
+  ArrowColor #334155
+  FontColor #0F172A
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #94A3B8
+  FontColor #1E293B
+}
+
+actor "Sinh viên\n(STUDENT)" as Student
+actor "Quản trị viên\n(ADMIN)" as Admin
+actor "Hệ thống đồng bộ\n(Scheduler 60s)" as System
+
+rectangle "Hệ thống StudySpace (HUST Coworking Booking)" {
+  package "1. Tài khoản & Xác thực (TV1)" {
+    usecase "UC-01.1: Đăng ký tài khoản" as UC_Reg
+    usecase "UC-01.2: Đăng nhập / Đăng xuất" as UC_Auth
+    usecase "UC-01.3: Xem & sửa hồ sơ,\nđổi mật khẩu" as UC_Profile
+    usecase "UC-01.4: Quản lý & khóa/mở\ntài khoản" as UC_AdminUsers
+  }
+
+  package "2. Tìm kiếm & Lịch chỗ trống (TV3 + v1.1)" {
+    usecase "UC-03.1: Tìm & lọc phòng học\n(đa tiêu chí, sắp xếp)" as UC_Search
+    usecase "UC-03.2: Xem chi tiết phòng\n& sơ đồ ghế (SeatMap)" as UC_SeatMap
+    usecase "UC-03.3: Xem lịch chỗ trống\n8 ngày (Heatmap)" as UC_Calendar
+  }
+
+  package "3. Đặt chỗ & Quản lý đơn (TV4, TV5 + v1.1)" {
+    usecase "UC-04.1: Đặt chỗ học (60 phút)\n& kiểm hạn mức 6h/ngày" as UC_Book
+    usecase "UC-04.2: Xem hạn mức\nđặt chỗ trong ngày" as UC_Quota
+    usecase "UC-05.1: Xem lịch sử &\nchi tiết đơn cá nhân" as UC_MyBookings
+    usecase "UC-05.2: Hủy đơn trước giờ" as UC_Cancel
+    usecase "UC-05.3: Tra cứu & lọc\ntoàn bộ đơn" as UC_AdminBookings
+    usecase "UC-05.4: Duyệt / Từ chối đơn\n(kèm lý do)" as UC_ApproveReject
+  }
+
+  package "4. Nhận/Trả chỗ & Đồng bộ tự động (TV6)" {
+    usecase "UC-06.1: Check-in theo mã BK-\n([start, start+15 phút))" as UC_CheckIn
+    usecase "UC-06.2: Check-out theo mã BK-\n(trước end)" as UC_CheckOut
+    usecase "UC-06.3: Đồng bộ đơn quá hạn\n(EXPIRED / NO_SHOW / COMPLETED)" as UC_Sync
+  }
+
+  package "5. Tài nguyên, Bảo trì & Vi phạm (TV2, TV7)" {
+    usecase "UC-02.1: Quản lý phòng, bàn, ghế,\ntiện ích, khung giờ & sơ đồ" as UC_Resources
+    usecase "UC-07.1: Xem trước ảnh hưởng\n& tạo/gỡ bảo trì nguyên tử" as UC_Maint
+    usecase "UC-07.2: Gửi báo cáo vi phạm\ngắn với đơn cá nhân" as UC_ReportViol
+    usecase "UC-07.3: Xem & xử lý báo cáo\nvi phạm (OPEN -> RESOLVED)" as UC_ResolveViol
+  }
+
+  package "6. Thống kê (TV8)" {
+    usecase "UC-08.1: Xem Dashboard KPI\n& tỷ lệ vắng mặt (noShowRate)" as UC_Stats
+  }
+}
+
+' Sinh viên
+Student --> UC_Reg
+Student --> UC_Auth
+Student --> UC_Profile
+Student --> UC_Search
+Student --> UC_SeatMap
+Student --> UC_Calendar
+Student --> UC_Book
+Student --> UC_Quota
+Student --> UC_MyBookings
+Student --> UC_Cancel
+Student --> UC_ReportViol
+
+' Quản trị viên
+Admin --> UC_Auth
+Admin --> UC_Profile
+Admin --> UC_AdminUsers
+Admin --> UC_Resources
+Admin --> UC_AdminBookings
+Admin --> UC_ApproveReject
+Admin --> UC_CheckIn
+Admin --> UC_CheckOut
+Admin --> UC_Maint
+Admin --> UC_ResolveViol
+Admin --> UC_Stats
+
+' Hệ thống đồng bộ
+System --> UC_Sync
+
+' Quan hệ include / extend
+UC_Calendar ..> UC_SeatMap : <<extend>>\nchọn ô mở sơ đồ
+UC_Book ..> UC_SeatMap : <<include>>\nchọn ghế trống
+UC_Book ..> UC_Quota : <<include>>\nkiểm BR11 (6h/ngày)
+UC_Cancel ..> UC_MyBookings : <<extend>>
+UC_ApproveReject ..> UC_AdminBookings : <<extend>>
+UC_CheckIn ..> UC_Sync : <<include>>
+UC_CheckOut ..> UC_Sync : <<include>>
+UC_Stats ..> UC_Sync : <<include>>
+@enduml
