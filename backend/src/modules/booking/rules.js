@@ -28,7 +28,7 @@ export function checkDate(date, now) {
 
 export function dueAction(row, now) {
   if (row.status === S.PENDING && now >= row.start_at) return A.EXPIRE;
-  if (row.status === S.CONFIRMED && +now >= +row.start_at + graceMs) return A.NO_SHOW;
+  if (row.status === S.CONFIRMED && !row.extended_from_id && +now >= +row.start_at + graceMs) return A.NO_SHOW;
   if (row.status === S.IN_USE && now >= row.end_at) return A.COMPLETE;
   return null;
 }

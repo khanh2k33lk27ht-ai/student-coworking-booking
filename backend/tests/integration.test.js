@@ -310,6 +310,96 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
     setTime: time => clock.setTime(at(time)),
   });
 
+  await t.test('Extensions: ownership, cutoff, races, early checkout, late sync and original code', async () => {
+    const later = time => clock.setTime(at(time) + 8 * 86400000);
+    later('07:50:00');
+    for (const [n, who] of [a, b].entries()) await who('login', { body: credentials(n) });
+    await admin('login', { body: { email, password } });
+    const future = day.format(new Date());
+    const start = async (who, hour, seatId) => {
+      const order = (await who('createBooking', { body: { date: future, seatId, slotId: hour - 7 } })).data;
+      await approve(order.id);
+      return order;
+    };
+    const first = await start(a, 8, 1);
+    const early = await start(b, 8, 2);
+    later('08:00:00');
+    for (const { code } of [first, early]) await admin('checkIn', { body: { code } });
+    const id = first.id;
+    await b('extendBooking', { id, status: 404 });
+    await admin('extendBooking', { id, status: 403 });
+    later('08:44:59');
+    await a('extendBooking', { id, status: 409, code: 'EXTENSION_TOO_EARLY' });
+    later('08:45:00');
+    assert.equal((await a('getExtensionEligibility', { id })).data.eligible, true);
+    const nextInput = { date: future, slotId: 2, seatId: 1 };
+    const conflict = (await b('createBooking', { body: nextInput })).data;
+    await a('extendBooking', { id, status: 409, code: 'SEAT_UNAVAILABLE' });
+    await approve(conflict.id);
+    await a('extendBooking', { id, status: 409, code: 'SEAT_UNAVAILABLE' });
+    await b('cancelMyBooking', { id: conflict.id, body: {} });
+    const otherSeat = (await a('createBooking', { body: { ...nextInput, seatId: 2 } })).data;
+    await a('extendBooking', { id, status: 409, code: 'STUDENT_SLOT_CONFLICT' });
+    await a('cancelMyBooking', { id: otherSeat.id, body: {} });
+    const block = await admin('createMaintenance', { body: {
+      ...nextInput, reason, confirm: true, expectedAffectedBookingIds: [],
+    } });
+    await a('extendBooking', { id, status: 409, code: 'MAINTENANCE_BLOCKED' });
+    await admin('releaseMaintenance', { id: block.data.block.id });
+    const reservations = [];
+    for (const slotId of [3,4,5,6,7]) {
+      const { data } = await a('createBooking', { body: { date: future, slotId, seatId: 1 } });
+      reservations.push(data.id);
+    }
+    await a('extendBooking', { id, status: 409, code: 'DAILY_BOOKING_LIMIT_EXCEEDED' });
+    for (const hold of reservations) await a('cancelMyBooking', { id: hold, body: {} });
+    const race = await Promise.all([1,2].map(() => a('extendBooking', { id, status: [201,409] })));
+    assert.equal(race.filter(r => r.data).length, 1);
+    const second = race.find(r => r.data).data;
+    assert.equal(second.extendedFromId, id);
+    const session = (await a('getMyBooking', { id })).data;
+    assert.equal(session.sessionEndAt, second.endAt);
+    assert.equal(session.sessionExtensions, 1);
+    assert.equal((await a('getMyBooking', { id: second.id })).data.sessionCode, first.code);
+    assert.equal(second.status, 'CONFIRMED');
+    const extra = (await b('extendBooking', { id: early.id })).data;
+    await admin('checkOut', { body: { code: early.code } });
+    assert.equal(await state(extra.id), 'CANCELLED');
+    assert.equal((await b('getMyBookingQuota', { query: { date: future } })).data.usedSlots, 1);
+    later('09:45:00');
+    assert.equal((await a('getMyBooking', { id: second.id })).data.status, 'IN_USE');
+    const third = (await a('extendBooking', { id: second.id })).data;
+    assert.equal(third.extensionCount, 2);
+    later('10:00:00');
+    assert.equal((await a('getMyBooking', { id: third.id })).data.status, 'IN_USE');
+    later('10:45:00');
+    await a('extendBooking', { id: third.id, status: 409, code: 'EXTENSION_LIMIT' });
+    assert.equal((await admin('checkOut', { body: { code: first.code } })).data.id, third.id);
+    assert.equal(await state(third.id), 'COMPLETED');
+    const late = await start(b, 11, 1);
+    later('11:01:00');
+    await admin('checkIn', { body: { code: late.code } });
+    later('11:50:00');
+    const [extension, regular] = await Promise.all([
+      b('extendBooking', { id: late.id, status: [201,409] }),
+      a('createBooking', { body: { date: future, seatId: 1, slotId: 5 }, status: [201,409] }),
+    ]);
+    assert.notEqual(Boolean(extension.data), Boolean(regular.data));
+    if (regular.data) await a('cancelMyBooking', { id: regular.data.id, body: {} });
+    const last = extension.data ?? (await b('extendBooking', { id: late.id })).data;
+    later('13:30:00');
+    assert.equal((await b('getMyBooking', { id: last.id })).data.status, 'COMPLETED');
+    await b('extendBooking', { id: last.id, status: 409, code: 'INVALID_STATE' });
+    const evening = await start(a, 17, 1);
+    later('17:01:00');
+    // The simulated day now exceeds the session lifetime.
+    for (const [n, who] of [a, b].entries()) await who('login', { body: credentials(n) });
+    await admin('login', { body: { email, password } });
+    await admin('checkIn', { body: { code: evening.code } });
+    later('17:45:00');
+    await a('extendBooking', { id: evening.id, status: 409, code: 'NO_NEXT_SLOT' });
+  });
+
   await t.test('TV1 profile, role and token revocation', async () => {
     const id = (await admin('getMe')).data.id;
     await admin('adminSetUserStatus', { id, body: { isActive: false }, status: 409, code: 'LAST_ACTIVE_ADMIN' });

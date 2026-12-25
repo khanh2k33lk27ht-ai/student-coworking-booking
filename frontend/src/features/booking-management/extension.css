@@ -1,0 +1,27 @@
+.extend-dialog {
+  margin: auto;
+  width: min(420px, 92vw);
+  max-height: 90vh;
+  padding: 24px;
+  border: none;
+  border-radius: 16px;
+  color: #18243a;
+  text-align: left;
+  white-space: normal;
+  line-height: 1.5;
+}
+.extend-dialog::backdrop { background: rgb(15 23 42 / 50%); }
+.extend-dialog footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.extend-dialog p { margin: 12px 0; }
+.extend-dialog button, button.extend-seat {
+  border: 0;
+  border-radius: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+button.extend-seat { background: #bb1231; color: white; }
+.extension-action { display: grid; gap: 4px; text-align: center; align-self: start; }
+.extension-action small { color: #475569; font-size: 12px; }
+button.extend-seat:disabled { background: #e2e8f0; color: #475569; opacity: 1; cursor: not-allowed; }
+button.extend-seat:enabled:hover { background: #99132a; }

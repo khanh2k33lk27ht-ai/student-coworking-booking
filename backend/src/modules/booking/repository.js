@@ -116,8 +116,16 @@ export async function findBooking(tx, { bookingId, code }) {
   return rows[0];
 }
 
+export function extensionFields(row) {
+  return row.extended_from_id ? {
+    extendedFromId: row.extended_from_id, extensionCount: row.extension_count,
+    extendedAt: row.extended_at.toISOString(),
+  } : {};
+}
+
 export function toBooking(row) {
   return {
+    ...extensionFields(row),
     id: row.id, code: row.code, userId: row.user_id, spaceId: row.space_id, spaceName: row.space_name,
     deskId: row.desk_id, deskCode: row.desk_code, seatId: row.seat_id, seatCode: row.seat_code,
     slotId: row.slot_id, startAt: row.start_at.toISOString(), endAt: row.end_at.toISOString(),
@@ -132,13 +140,14 @@ function newCode() {
   return 'BK-' + Array.from({ length: 10 }, () => alphabet[randomInt(alphabet.length)]).join('');
 }
 
-export async function insertBooking(tx, { userId, seatId, slotId, startAt, endAt, now }) {
+export async function insertBooking(tx, { userId, seatId, slotId, startAt, endAt, now, parent }) {
   // ON CONFLICT handles code retries without leaving the transaction aborted.
   for (let attempt = 0; attempt < 5; attempt++) {
     const { rows } = await tx.query(`
-      INSERT INTO bookings(code,user_id,seat_id,slot_id,start_at,end_at,status,created_at,updated_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8) ON CONFLICT (code) DO NOTHING RETURNING id`,
-    [newCode(), userId, seatId, slotId, startAt, endAt, S.PENDING, now]);
+      INSERT INTO bookings(code,user_id,seat_id,slot_id,start_at,end_at,status,created_at,updated_at,extended_from_id,extension_count,extended_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$8,$9,$10,$11) ON CONFLICT (code) DO NOTHING RETURNING id`,
+    [newCode(), userId, seatId, slotId, startAt, endAt, parent ? S.CONFIRMED : S.PENDING, now,
+      parent?.id ?? null, parent ? parent.extension_count + 1 : 0, parent ? now : null]);
     if (rows.length) return toBooking(await findBooking(tx, { bookingId: rows[0].id }));
   }
   throw new AppError(500, 'INTERNAL_ERROR', 'Không thể tạo mã đơn. Vui lòng thử lại.');
@@ -155,7 +164,7 @@ export async function saveTransition(tx, row, { status, reason, now, checkedInAt
 export async function dueCandidates(db, now) {
   const { rows } = await db.query(`
     SELECT id,status,start_at,end_at FROM bookings WHERE
-      (status=$1 AND start_at<=$4) OR (status=$2 AND start_at<=$5) OR (status=$3 AND end_at<=$4)
+      (status=$1 AND start_at<=$4) OR (status=$2 AND extended_from_id IS NULL AND start_at<=$5) OR (status=$3 AND end_at<=$4)
     ORDER BY id`, [S.PENDING, S.CONFIRMED, S.IN_USE, now, new Date(+now - graceMs)]);
   return rows;
 }

@@ -5438,6 +5438,306 @@
           ]
         }
       }
+    },
+    "/bookings/{id}/extension-eligibility": {
+      "get": {
+        "operationId": "getExtensionEligibility",
+        "tags": [
+          "booking"
+        ],
+        "summary": "Kiểm tra điều kiện gia hạn",
+        "description": "Chỉ chủ đơn đang sử dụng trong 15 phút cuối. Tối đa 2 lần nối tiếp.",
+        "x-owner": "TV4",
+        "x-module": "booking",
+        "x-roles": [
+          "STUDENT"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "eligible": {
+                              "const": true
+                            },
+                            "bookingId": {
+                              "type": "integer"
+                            },
+                            "currentEndTime": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "newEndTime": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "extensionCount": {
+                              "type": "integer"
+                            },
+                            "remainingExtensions": {
+                              "type": "integer"
+                            },
+                            "remainingDailyMinutes": {
+                              "type": "integer"
+                            },
+                            "extensionMinutes": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "eligible",
+                            "bookingId",
+                            "currentEndTime",
+                            "newEndTime",
+                            "extensionCount",
+                            "remainingExtensions",
+                            "remainingDailyMinutes",
+                            "extensionMinutes"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "eligible": {
+                              "const": false
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "eligible",
+                            "reason",
+                            "message"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                },
+                "example": {
+                  "data": {
+                    "eligible": false,
+                    "reason": "EXTENSION_TOO_EARLY",
+                    "message": "Chỉ được gia hạn trong 15 phút cuối."
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error501"
+          }
+        },
+        "x-error-codes": {
+          "400": [
+            "INVALID_INPUT",
+            "INVALID_JSON"
+          ],
+          "401": [
+            "UNAUTHENTICATED",
+            "SESSION_EXPIRED",
+            "ACCOUNT_DISABLED"
+          ],
+          "403": [
+            "FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "500": [
+            "INTERNAL_ERROR"
+          ],
+          "501": [
+            "NOT_IMPLEMENTED",
+            "AUTH_NOT_IMPLEMENTED"
+          ]
+        }
+      }
+    },
+    "/bookings/{id}/extend": {
+      "post": {
+        "operationId": "extendBooking",
+        "tags": [
+          "booking"
+        ],
+        "summary": "Gia hạn ghế đang sử dụng thêm 60 phút",
+        "description": "Chỉ chủ đơn đang sử dụng trong 15 phút cuối. Tối đa 2 lần nối tiếp.",
+        "x-owner": "TV4",
+        "x-module": "booking",
+        "x-roles": [
+          "STUDENT"
+        ],
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error500"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error501"
+          },
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Booking"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                },
+                "example": {
+                  "data": {
+                    "id": 2,
+                    "code": "BK-AB12CD34EF",
+                    "userId": 1,
+                    "spaceId": 1,
+                    "spaceName": "Khu A",
+                    "deskId": 1,
+                    "deskCode": "B01",
+                    "seatId": 1,
+                    "seatCode": "G01",
+                    "slotId": 1,
+                    "startAt": "2030-01-02T01:00:00Z",
+                    "endAt": "2030-01-02T02:00:00Z",
+                    "status": "CONFIRMED",
+                    "reason": null,
+                    "checkedInAt": null,
+                    "checkedOutAt": null,
+                    "createdAt": "2030-01-01T03:00:00Z",
+                    "updatedAt": "2030-01-01T03:00:00Z",
+                    "extendedFromId": 1,
+                    "extensionCount": 1,
+                    "extendedAt": "2030-01-02T00:45:00Z"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/Error409"
+          }
+        },
+        "x-error-codes": {
+          "400": [
+            "INVALID_INPUT",
+            "INVALID_JSON",
+            "OUTSIDE_BOOKING_WINDOW",
+            "INVALID_SLOT",
+            "INVALID_TIME"
+          ],
+          "401": [
+            "UNAUTHENTICATED",
+            "SESSION_EXPIRED",
+            "ACCOUNT_DISABLED"
+          ],
+          "403": [
+            "FORBIDDEN",
+            "ORIGIN_FORBIDDEN"
+          ],
+          "404": [
+            "NOT_FOUND"
+          ],
+          "409": [
+            "SEAT_UNAVAILABLE",
+            "STUDENT_SLOT_CONFLICT",
+            "MAINTENANCE_BLOCKED",
+            "DAILY_BOOKING_LIMIT_EXCEEDED",
+            "NO_NEXT_SLOT",
+            "EXTENSION_TOO_EARLY",
+            "EXTENSION_LIMIT",
+            "INVALID_STATE"
+          ],
+          "500": [
+            "INTERNAL_ERROR"
+          ],
+          "501": [
+            "NOT_IMPLEMENTED",
+            "AUTH_NOT_IMPLEMENTED"
+          ]
+        }
+      }
     }
   },
   "components": {
@@ -5502,7 +5802,10 @@
               "INTERNAL_ERROR",
               "DB_UNAVAILABLE",
               "NOT_IMPLEMENTED",
-              "AUTH_NOT_IMPLEMENTED"
+              "AUTH_NOT_IMPLEMENTED",
+              "NO_NEXT_SLOT",
+              "EXTENSION_TOO_EARLY",
+              "EXTENSION_LIMIT"
             ]
           },
           "message": {
@@ -6756,6 +7059,30 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "extendedFromId": {
+            "type": "integer"
+          },
+          "extensionCount": {
+            "type": "integer"
+          },
+          "extendedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sessionCode": {
+            "$ref": "#/components/schemas/BookingCode"
+          },
+          "sessionStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sessionEndAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sessionExtensions": {
+            "type": "integer"
           }
         },
         "required": [

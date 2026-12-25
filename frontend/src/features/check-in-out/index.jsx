@@ -57,6 +57,7 @@ export default function Page() {
             <h2>{DONE[result.operationId]}</h2>
             <dl>
               <dt>Mã đơn</dt><dd>{b.code}</dd>
+              {b.extensionCount > 0 && <><dt>Gia hạn</dt><dd>Lần {b.extensionCount} · Đã trả chỗ cả phiên</dd></>}
               <dt>Trạng thái</dt><dd>{STATUS_LABEL[b.status] || b.status}</dd>
               <dt>Không gian</dt><dd>{b.spaceName}</dd>
               <dt>Bàn / ghế</dt><dd>{b.deskCode} / {b.seatCode}</dd>
