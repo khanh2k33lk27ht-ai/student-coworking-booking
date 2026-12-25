@@ -1,0 +1,208 @@
+@startuml class-system
+set separator none
+title StudySpace — Sơ đồ lớp toàn hệ thống (Class Diagram v1.1)
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #F8FAFC
+  BorderColor #A6192E
+  ArrowColor #334155
+  FontColor #0F172A
+}
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #94A3B8
+}
+
+package "Thực thể miền dữ liệu (10 bảng PostgreSQL + v1.1)" {
+  class User {
+    +id: int
+    +email: string
+    +passwordHash: string
+    +fullName: string
+    +role: UserRole
+    +isActive: boolean
+    +tokenVersion: int
+    +createdAt: Date
+  }
+
+  class Space {
+    +id: int
+    +code: string?
+    +name: string
+    +location: string
+    +spaceType: SpaceType
+    +layoutType: LayoutType
+    +building: string?
+    +floor: int?
+    +description: string?
+    +rules: string?
+    +opensAt: time
+    +closesAt: time
+    +isActive: boolean
+  }
+
+  class Desk {
+    +id: int
+    +spaceId: int
+    +code: string
+    +isActive: boolean
+  }
+
+  class Seat {
+    +id: int
+    +deskId: int
+    +code: string
+    +isActive: boolean
+  }
+
+  class Amenity {
+    +id: int
+    +name: string
+    +isActive: boolean
+  }
+
+  class TimeSlot {
+    +id: int
+    +spaceId: int
+    +startLocal: time
+    +endLocal: time
+    +isActive: boolean
+  }
+
+  class Booking {
+    +id: int
+    +code: string
+    +userId: int
+    +seatId: int
+    +slotId: int
+    +startAt: Date
+    +endAt: Date
+    +status: BookingStatus
+    +reason: string?
+    +checkedInAt: Date?
+    +checkedOutAt: Date?
+    +createdAt: Date
+  }
+
+  class MaintenanceBlock {
+    +id: int
+    +seatId: int
+    +createdBy: int
+    +startAt: Date
+    +endAt: Date
+    +reason: string
+    +active: boolean
+    +releasedAt: Date?
+  }
+
+  class ViolationReport {
+    +id: int
+    +bookingId: int
+    +reporterId: int
+    +resolvedBy: int?
+    +description: string
+    +status: ViolationStatus
+    +resolutionNote: string?
+    +createdAt: Date
+    +resolvedAt: Date?
+  }
+}
+
+package "Lớp dịch vụ ứng dụng (Backend Services)" {
+  class AccountsService {
+    +register(input)
+    +login(input)
+    +logout(actor)
+    +getMe(actor)
+    +patchMe(actor, input)
+    +changePassword(actor, input)
+    +adminListUsers(query)
+    +adminSetUserStatus(id, active, actor)
+  }
+
+  class ResourceRoutes {
+    +adminListSpaces(query)
+    +adminCreateSpace(input)
+    +adminPatchSpace(id, input)
+    +adminGetResources(spaceId)
+    +adminCreateDesk(input)
+    +adminPatchDesk(id, input)
+    +adminCreateSeat(input)
+    +adminPatchSeat(id, input)
+    +adminManageAmenities(input)
+    +adminPutSlots(spaceId, slots)
+  }
+
+  class DiscoveryService {
+    +listSpaces(query, actor)
+    +getSpace(spaceId)
+    +getAvailability(spaceId, query, actor)
+    +getSpaceCalendar(spaceId, actor)
+  }
+
+  class BookingService {
+    +createBooking(input, actor)
+    +getAvailability(params, actor)
+    +getDailyQuota(date, actor)
+    +transitionBooking(input, actor, opts)
+    +syncDueBookings(now)
+  }
+
+  class BookingManagementService {
+    +listMyBookings(query, actor)
+    +getMyBooking(id, actor)
+    +cancelMyBooking(id, reason, actor)
+    +adminListBookings(query)
+    +approveBooking(id, actor)
+    +rejectBooking(id, reason, actor)
+  }
+
+  class OperationsService {
+    +listMaintenance(query)
+    +previewMaintenance(query)
+    +createMaintenance(input, actor)
+    +releaseMaintenance(id)
+    +createViolation(input, actor)
+    +listViolations(query)
+    +resolveViolation(id, note, actor)
+  }
+
+  class DashboardService {
+    +getStats(query)
+  }
+}
+
+' Quan hệ miền
+Space "1" *-- "0..*" Desk
+Desk "1" *-- "0..*" Seat
+Space "1" *-- "0..*" TimeSlot
+Space "0..*" -- "0..*" Amenity : space_amenities
+User "1" -- "0..*" Booking : đặt
+Seat "1" -- "0..*" Booking
+TimeSlot "1" -- "0..*" Booking
+Seat "1" -- "0..*" MaintenanceBlock
+User "1" -- "0..*" MaintenanceBlock : createdBy
+Booking "1" -- "0..*" ViolationReport
+User "1" -- "0..*" ViolationReport : reporter / resolver
+
+' Quan hệ dịch vụ
+AccountsService ..> User
+ResourceRoutes ..> Space
+ResourceRoutes ..> Desk
+ResourceRoutes ..> Seat
+ResourceRoutes ..> Amenity
+ResourceRoutes ..> TimeSlot
+DiscoveryService ..> Space
+DiscoveryService --> BookingService : availability & sync
+BookingService ..> Booking
+BookingService ..> Seat
+BookingService ..> MaintenanceBlock
+BookingManagementService --> BookingService : transitionBooking
+OperationsService --> BookingService : CANCEL_BY_MAINTENANCE
+OperationsService ..> MaintenanceBlock
+OperationsService ..> ViolationReport
+DashboardService --> BookingService : syncDueBookings
+DashboardService ..> Booking
+@enduml

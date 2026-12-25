@@ -1,0 +1,49 @@
+@startuml state-booking
+title StudySpace — Sơ đồ trạng thái vòng đời đơn đặt chỗ (8 trạng thái · BR01–BR08 & BR11)
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam state {
+  BackgroundColor #F8FAFC
+  BorderColor #A6192E
+  ArrowColor #334155
+  FontColor #0F172A
+}
+
+[*] --> PENDING : Sinh viên tạo đơn (POST /bookings)\n[Giữ chỗ · tính hạn mức 6h/ngày]
+
+state "Trạng thái giữ chỗ (Active)" as Active {
+  state PENDING : Chờ quản trị viên duyệt\n(Giữ ghế & tính BR11 khi chưa quá start)
+  state CONFIRMED : Đã duyệt — chờ check-in\n(Giữ ghế & tính BR11)
+  state IN_USE : Đang sử dụng chỗ\n(Đã ghi checkedInAt · tính BR11)
+}
+
+PENDING --> CONFIRMED : ADMIN duyệt (APPROVE)\ntrước startAt
+PENDING --> REJECTED : ADMIN từ chối (REJECT)\nkèm lý do trước startAt
+PENDING --> EXPIRED : Hệ thống đồng bộ (syncDueBookings)\nkhi now >= startAt
+PENDING --> CANCELLED : Chủ đơn hủy (CANCEL) hoặc\nBảo trì hủy (CANCEL_BY_MAINTENANCE)
+
+CONFIRMED --> CANCELLED : Chủ đơn hủy hoặc Bảo trì hủy\ntrước startAt
+CONFIRMED --> IN_USE : ADMIN check-in theo mã BK-\ntrong [startAt, startAt + 15 phút)
+CONFIRMED --> NO_SHOW : Hệ thống đồng bộ khi\nnow >= startAt + 15 phút
+
+IN_USE --> COMPLETED : ADMIN check-out trước endAt\nhoặc tự hoàn tất khi now >= endAt
+
+state "Trạng thái kết thúc (Terminal)" as Terminal {
+  state COMPLETED : Hoàn tất sử dụng\n(Tính hạn mức BR11)
+  state NO_SHOW : Vắng mặt quá 15 phút\n(Tính hạn mức BR11)
+  state CANCELLED : Đã hủy — nhả chỗ\n(Hoàn hạn mức BR11)
+  state REJECTED : Bị từ chối — nhả chỗ\n(Hoàn hạn mức BR11)
+  state EXPIRED : Hết hạn chờ duyệt\n(Không tính hạn mức BR11)
+}
+
+COMPLETED --> [*]
+NO_SHOW --> [*]
+CANCELLED --> [*]
+REJECTED --> [*]
+EXPIRED --> [*]
+
+note bottom of Terminal
+  Mọi chuyển trạng thái đều thực hiện duy nhất qua BookingService (TV4).
+  Gỡ bảo trì không hồi sinh đơn đã CANCELLED.
+end note
+@enduml

@@ -1,0 +1,64 @@
+@startuml activity-booking
+title StudySpace — Activity: Tìm phòng, kiểm tra hạn mức và đặt chỗ (TV3, TV4, BR01–03 & BR11)
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam ArrowFontSize 11
+skinparam activity {
+  BackgroundColor #F8FAFC
+  BorderColor #A6192E
+  DiamondBackgroundColor #FEF2F2
+  DiamondBorderColor #A6192E
+}
+
+start
+partition "Sinh viên (UI TV3 / Calendar / TV4)" {
+  :Lọc phòng tại /student/discovery\nhoặc chọn ô trên /student/calendar;
+  :Xem sơ đồ ghế (SeatMap) & thanh hạn mức (QuotaMeter);
+  :Chọn ghế trống -> Chuyển sang /student/booking;
+  :Xem lại phòng, bàn, ghế, ngày & giờ Việt Nam;
+  if (Xác nhận đặt chỗ?) then (Đổi chỗ)
+    :Quay lại sơ đồ ghế;
+    stop
+  else (Xác nhận)
+    :Gửi POST /api/v1/bookings {seatId, slotId, date};
+  endif
+}
+
+partition "Express Router & Guard (TV1)" {
+  if (Origin, cookie phiên JWT, role STUDENT\nvà schema OpenAPI hợp lệ?) then (Không)
+    :Trả 400 / 401 / 403;
+    stop
+  endif
+}
+
+partition "BookingService.createBooking (TV4 + BR11)" {
+  :Mở PostgreSQL transaction (BEGIN);
+  :Khóa theo thứ tự: spaces -> seats -> users (FOR UPDATE);
+  :Đọc lại tài nguyên, slot và xác minh cửa sổ [hôm nay..+7], start > now;
+  if (Tài nguyên & khung giờ hợp lệ?) then (Không)
+    :ROLLBACK -> Trả 400 / 404;
+    stop
+  endif
+  :Đếm số đơn đã dùng trong ngày VN (BR11);
+  if (usedSlots >= 6?) then (Có)
+    :ROLLBACK -> Trả 409 DAILY_BOOKING_LIMIT_EXCEEDED;
+    stop
+  endif
+  :Kiểm tra bảo trì active, ghế đang giữ & trùng giờ cá nhân;
+  if (Có xung đột?) then (Có)
+    :ROLLBACK -> Trả 409 (SEAT_UNAVAILABLE /\nSTUDENT_SLOT_CONFLICT / MAINTENANCE_BLOCKED);
+    stop
+  endif
+  :Sinh mã BK-10 ký tự & INSERT PENDING\n(2 partial unique index bảo vệ tranh chấp);
+  if (Bị trùng tranh chấp ghi DB?) then (Có)
+    :ROLLBACK -> Trả 409 xung đột;
+    stop
+  endif
+  :COMMIT -> Trả 201 {data: Booking};
+}
+
+partition "Sinh viên (UI TV4 -> TV5)" {
+  :Chuyển tới /student/bookings, hiển thị mã đơn PENDING\nvà cập nhật hạn mức đã dùng;
+}
+stop
+@enduml

@@ -1,26 +1,72 @@
 @startuml
-class Space { +id:int +name:string +location:string +opensAt:time +closesAt:time +isActive:boolean }
-class Desk { +id:int +spaceId:int +code:string +isActive:boolean }
-class Seat { +id:int +deskId:int +code:string +isActive:boolean }
-class Amenity { +id:int +name:string +isActive:boolean }
-class TimeSlot { +id:int +spaceId:int +startLocal:time +endLocal:time +isActive:boolean }
-class SpaceAmenity { +spaceId:int +amenityId:int }
-class Booking { +id:int +userId:int +seatId:int +slotId:int +startAt:Date +endAt:Date +status:string }
-class MaintenanceBlock { +id:int +seatId:int +startAt:Date +endAt:Date +active:boolean }
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+class Space {
+  +id:int
+  +name:string
+  +location:string
+  +opensAt:time
+  +closesAt:time
+  +isActive:boolean
+}
+class Desk {
+  +id:int
+  +spaceId:int
+  +code:string
+  +isActive:boolean
+}
+class Seat {
+  +id:int
+  +deskId:int
+  +code:string
+  +isActive:boolean
+}
+class Amenity {
+  +id:int
+  +name:string
+  +isActive:boolean
+}
+class TimeSlot {
+  +id:int
+  +spaceId:int
+  +startLocal:time
+  +endLocal:time
+  +isActive:boolean
+}
+class SpaceAmenity {
+  +spaceId:int
+  +amenityId:int
+}
+class Booking {
+  +id:int
+  +userId:int
+  +seatId:int
+  +slotId:int
+  +startAt:Date
+  +endAt:Date
+  +status:string
+}
+class MaintenanceBlock {
+  +id:int
+  +seatId:int
+  +startAt:Date
+  +endAt:Date
+  +active:boolean
+}
 class ResourceService {
- +listSpaces(filters)
- +createSpace(input)
- +patchSpace(id,input)
- +getResources(spaceId)
- +createDesk(input)
- +patchDesk(id,input)
- +createSeat(input)
- +patchSeat(id,input)
- +listAmenities(filters)
- +createAmenity(input)
- +patchAmenity(id,input)
- +replaceSlots(spaceId,slots)
- +assertNoActiveImpact(seatIds)
+  +listSpaces(filters)
+  +createSpace(input)
+  +patchSpace(id,input)
+  +getResources(spaceId)
+  +createDesk(input)
+  +patchDesk(id,input)
+  +createSeat(input)
+  +patchSeat(id,input)
+  +listAmenities(filters)
+  +createAmenity(input)
+  +patchAmenity(id,input)
+  +replaceSlots(spaceId,slots)
+  +assertNoActiveImpact(seatIds)
 }
 Space "1" *-- "0..*" Desk
 Desk "1" *-- "0..*" Seat

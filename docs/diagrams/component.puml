@@ -1,0 +1,126 @@
+@startuml component
+title StudySpace — Sơ đồ thành phần kiến trúc hệ thống (Component Diagram v1.1)
+left to right direction
+skinparam shadowing false
+skinparam defaultFontName SansSerif
+skinparam componentStyle rectangle
+skinparam package {
+  BackgroundColor #FFFFFF
+  BorderColor #64748B
+  FontColor #0F172A
+}
+skinparam component {
+  BackgroundColor #F8FAFC
+  BorderColor #A6192E
+  FontColor #0F172A
+}
+skinparam database {
+  BackgroundColor #ECFDF5
+  BorderColor #0F766E
+}
+skinparam artifact {
+  BackgroundColor #FEF3C7
+  BorderColor #B45309
+}
+
+package "Trình duyệt — React 18 SPA (Vite 6 · :5173)" as FE {
+  package "Khung dùng chung (TV3 + v1.1)" {
+    component [AppLayout & routes.jsx\n(14 routes · 2 vai trò)] as Shell
+    component [AuthContext & RouteGuard\n(Fail-closed GET /me)] as AuthCtx
+    component [SeatMap (6+1 layouts)\nQuotaMeter & UiPrimitives] as SharedUI
+    component [api.js\n(Gọi API theo operationId)] as ApiClient
+  }
+
+  package "9 Feature Pages" {
+    component [accounts (TV1)\n/auth, /profile, /admin/users] as FE_Acc
+    component [resources (TV2)\n/admin/resources] as FE_Res
+    component [discovery & calendar (TV3/v1.1)\n/student/discovery, /calendar] as FE_Disc
+    component [booking (TV4)\n/student/booking] as FE_Book
+    component [booking-management (TV5)\n/student|admin/bookings] as FE_Mgmt
+    component [check-in-out (TV6)\n/admin/check-in-out] as FE_CIO
+    component [operations (TV7)\n/violations, /admin/maintenance] as FE_Ops
+    component [dashboard (TV8)\n/admin/dashboard] as FE_Dash
+  }
+
+  Shell --> AuthCtx
+  Shell --> FE_Acc
+  Shell --> FE_Res
+  Shell --> FE_Disc
+  Shell --> FE_Book
+  Shell --> FE_Mgmt
+  Shell --> FE_CIO
+  Shell --> FE_Ops
+  Shell --> FE_Dash
+  FE_Disc --> SharedUI
+  FE_Book --> SharedUI
+  FE_Acc --> ApiClient
+  FE_Res --> ApiClient
+  FE_Disc --> ApiClient
+  FE_Book --> ApiClient
+  FE_Mgmt --> ApiClient
+  FE_CIO --> ApiClient
+  FE_Ops --> ApiClient
+  FE_Dash --> ApiClient
+  AuthCtx --> ApiClient
+}
+
+package "Hợp đồng dùng chung (contracts/)" as Contracts {
+  artifact "openapi.json (v1.1 · 44 ops)\nroutes.js & domain.js" as OpenAPI
+}
+
+package "Backend — Node.js + Express 4 (:3000)" as BE {
+  package "Lớp HTTP & Bảo mật" {
+    component [makeRouter & Origin Guard\n(APP_ORIGIN)] as Router
+    component [requireAuth & requireRoles\n(JWT HttpOnly + token_version)] as AuthMW
+    component [OpenAPI Validation\n(Ajv · req.validated)] as Validator
+  }
+
+  package "8 Module Nghiệp vụ" {
+    component [accounts (TV1)\nscrypt · JWT HS256] as M_Acc
+    component [resources (TV2)\nCRUD mềm tài nguyên] as M_Res
+    component [discovery (TV3 + v1.1)\nTìm kiếm & Calendar 8 ngày] as M_Disc
+    component [booking (TV4 + BR11)\nBookingService (Lõi trạng thái)] as M_Book #FDE2E4
+    component [booking-management (TV5)\nHủy / Duyệt / Từ chối] as M_Mgmt
+    component [check-in-out (TV6)\nCheck-in/out theo mã] as M_CIO
+    component [operations (TV7)\nBảo trì nguyên tử & Vi phạm] as M_Ops
+    component [dashboard (TV8)\nKPI & noShowRate] as M_Dash
+  }
+
+  component [sync-due-bookings (TV6)\nScheduler mỗi 60 giây] as Job
+  component [config/database.js\npg.Pool (Singleton) & withTransaction] as DBPool
+
+  Router --> AuthMW
+  AuthMW --> Validator
+  Validator --> M_Acc
+  Validator --> M_Res
+  Validator --> M_Disc
+  Validator --> M_Book
+  Validator --> M_Mgmt
+  Validator --> M_CIO
+  Validator --> M_Ops
+  Validator --> M_Dash
+
+  M_Disc --> M_Book : getAvailability /\nsyncDueBookings
+  M_Mgmt --> M_Book : transitionBooking
+  M_CIO --> M_Book : syncDueBookings &\ntransitionBooking
+  M_Ops --> M_Book : CANCEL_BY_MAINTENANCE\n(cùng tx)
+  M_Dash --> M_Book : syncDueBookings
+  Job --> M_Book : syncDueBookings (60s)
+
+  AuthMW --> DBPool
+  M_Acc --> DBPool
+  M_Res --> DBPool
+  M_Disc --> DBPool
+  M_Book --> DBPool
+  M_Mgmt --> DBPool
+  M_Ops --> DBPool
+  M_Dash --> DBPool
+}
+
+database "PostgreSQL (:5432)\n10 bảng nghiệp vụ +\nschema_migrations" as PG
+
+ApiClient --> Router : HTTP JSON /api/v1\n(Vite proxy + Cookie phiên)
+OpenAPI ..> ApiClient : sinh routes.js
+OpenAPI ..> Router : mount & validate 44 ops
+DBPool --> PG : SQL tham số hóa &\nFOR UPDATE transaction
+@enduml
