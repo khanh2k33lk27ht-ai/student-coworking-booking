@@ -1,17 +1,17 @@
 import 'dotenv/config';
-import { readFile } from 'node:fs/promises';
 import { getPool, closePool } from '../src/config/database.js';
+import { applyMigrations, applySeeds } from './sql-files.js';
+
+// migrate (alias: init) applies pending database/migrations/*.sql once each, in name order.
+// seed applies database/seeds/*.sql; every seed file is idempotent.
 const task = process.argv[2];
-const files = { init:'../../database/migrations/001_initial.sql', seed:'../../database/seeds/001_resources.sql' };
-if (!files[task]) throw new Error('Usage: init or seed');
+const tasks = { init: applyMigrations, migrate: applyMigrations, seed: applySeeds };
+if (!tasks[task]) throw new Error('Usage: migrate | init | seed');
 let client;
 try {
   client = await getPool().connect();
-  await client.query('BEGIN');
-  await client.query(await readFile(new URL(files[task], import.meta.url), 'utf8'));
-  await client.query('COMMIT');
-  console.log('Completed: '+task);
+  const done = await tasks[task](client);
+  console.log('Completed ' + task + ': ' + (done.length ? done.join(', ') : 'nothing pending'));
 } catch (err) {
-  if (client) await client.query('ROLLBACK');
-  console.error('SQL failed:',err.message); process.exitCode = 1;
+  console.error('SQL failed:', err.message); process.exitCode = 1;
 } finally { client?.release(); await closePool(); }

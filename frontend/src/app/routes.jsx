@@ -2,6 +2,7 @@
 import AccountsPage from '../features/accounts/index.jsx';
 import ResourcesPage from '../features/resources/index.jsx';
 import DiscoveryPage from '../features/discovery/index.jsx';
+import CalendarPage from '../features/calendar/index.jsx';
 import BookingPage from '../features/booking/index.jsx';
 import BookingManagementPage from '../features/booking-management/index.jsx';
 import CheckInOutPage from '../features/check-in-out/index.jsx';
@@ -12,6 +13,7 @@ export const pages = [
   { path: '/auth', label: 'Đăng nhập / đăng ký', shortTitle: 'Tài khoản', group: 'Chung', roles: ['PUBLIC'], screenGroup: '01', owner: 'TV1', Page: AccountsPage },
   { path: '/student/profile', label: 'Hồ sơ', shortTitle: 'Hồ sơ cá nhân', group: 'Sinh viên', roles: ['STUDENT', 'ADMIN'], screenGroup: '02', owner: 'TV1', Page: AccountsPage },
   { path: '/student/discovery', label: 'Tìm chỗ học', shortTitle: 'Tìm chỗ học', group: 'Sinh viên', roles: ['STUDENT'], screenGroup: '03–04', owner: 'TV3', Page: DiscoveryPage },
+  { path: '/student/calendar', label: 'Lịch chỗ trống', shortTitle: 'Lịch chỗ trống', group: 'Sinh viên', roles: ['STUDENT'], screenGroup: '03', owner: 'TV3', Page: CalendarPage },
   { path: '/student/booking', label: 'Đặt chỗ', shortTitle: 'Đặt chỗ', group: 'Sinh viên', roles: ['STUDENT'], screenGroup: '04', owner: 'TV4', Page: BookingPage },
   { path: '/student/bookings', label: 'Đơn của tôi', shortTitle: 'Đơn đặt chỗ', group: 'Sinh viên', roles: ['STUDENT'], screenGroup: '05', owner: 'TV5', Page: BookingManagementPage },
   { path: '/student/violations', label: 'Báo vi phạm', shortTitle: 'Báo vi phạm', group: 'Sinh viên', roles: ['STUDENT'], screenGroup: '05', owner: 'TV7', Page: OperationsPage },

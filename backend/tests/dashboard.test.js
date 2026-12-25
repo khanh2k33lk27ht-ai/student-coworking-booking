@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { legacyFixtureSql, migrationsSql } from './helpers/sql.js';
 import pg from 'pg';
 import { BOOKING_STATUS, ROLE } from '../../contracts/domain.js';
 import { operations } from '../../contracts/routes.js';
@@ -144,9 +144,9 @@ test('TC14–20 PostgreSQL migration, inactive space, time bounds and no duplica
     await db.query("SET LOCAL TIME ZONE 'America/New_York'");
     await db.query('CREATE SCHEMA tv8_fixture');
     await db.query('SET LOCAL search_path = tv8_fixture');
-    await db.query(await readFile(new URL('../../database/migrations/001_initial.sql', import.meta.url), 'utf8'));
+    await db.query(await migrationsSql());
     // Populate other rooms first so the fixture cannot rely on fresh identity sequences.
-    await db.query(await readFile(new URL('../../database/seeds/001_resources.sql', import.meta.url), 'utf8'));
+    await db.query(await legacyFixtureSql());
     async function insertId(sql, params) {
       const { rows: [row] } = await db.query(`${sql} RETURNING id`, params);
       return row.id;

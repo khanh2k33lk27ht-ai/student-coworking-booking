@@ -14,7 +14,7 @@ import {
   groupSeatsByDesk,
 } from '../../frontend/src/features/discovery/utils.js';
 import { createHandlers } from '../src/modules/discovery/routes.js';
-import { createDiscoveryService } from '../src/modules/discovery/service.js';
+import { createDiscoveryService, parseAmenityIds, sortSpaces } from '../src/modules/discovery/service.js';
 import { createDiscoveryRepository, escapeLike } from '../src/modules/discovery/repository.js';
 import {
   addLocalDays,
@@ -38,6 +38,15 @@ function makeSpace(id, overrides = {}) {
     opensAt: '08:00',
     closesAt: '18:00',
     amenities: [{ id: 1, name: 'Wi-Fi' }],
+    code: null,
+    spaceType: 'GENERAL',
+    layoutType: 'STANDARD',
+    building: null,
+    floor: null,
+    capacity: 0,
+    availableSeats: null,
+    hasOwnBooking: null,
+    matchingSlotId: null,
     ...overrides,
   };
 }
@@ -92,9 +101,8 @@ test('time helpers follow Asia/Ho_Chi_Minh booking window and full-hour rule', (
   assert.equal(escapeLike('100%_a\\b'), '100\\%\\_a\\\\b');
 });
 
-test('repository listSpaces builds active-only parameterized SQL with escaped LIKE and maps DTO', async () => {
-  const db = createFakeDb((sql) => {
-    if (sql.includes('COUNT(*)')) return { rows: [{ total: 1 }] };
+test('repository listCandidateSpaces builds active-only parameterized SQL with escaped LIKE and maps DTO', async () => {
+  const db = createFakeDb(() => {
     return {
       rows: [
         {
@@ -112,21 +120,27 @@ test('repository listSpaces builds active-only parameterized SQL with escaped LI
     };
   });
   const repo = createDiscoveryRepository(db);
-  const res = await repo.listSpaces({ page: 2, limit: 10, q: '  100%_  ', amenityId: 1, startLocal: '09:00' });
+  const items = await repo.listCandidateSpaces({
+    q: '  100%_  ', amenityIds: [1], startLocal: '09:00', spaceType: 'SILENT', building: ' a ', floor: 1, minCapacity: 2,
+  });
 
-  assert.equal(res.total, 1);
-  assert.deepEqual(res.items, [
-    makeSpace(2, { name: 'Phòng 100%', location: 'Tầng 2', description: null, rules: null }),
+  assert.deepEqual(items, [
+    makeSpace(2, { name: 'Phòng 100%', location: 'Tầng 2', description: null, rules: null, matchingSlotId: 5 }),
   ]);
-  assert.equal(db.calls.length, 2);
+  assert.equal(db.calls.length, 1);
+  assert.match(db.calls[0].sql, /s\.code, ''\) ILIKE \$1/);
+  assert.match(db.calls[0].sql, /s\.space_type = \$3/);
+  assert.match(db.calls[0].sql, /lower\(s\.building\) = lower\(\$4\)/);
+  assert.match(db.calls[0].sql, /s\.floor = \$5/);
+  assert.match(db.calls[0].sql, /x\.capacity >= \$7/);
+  assert.match(db.calls[0].sql, /dk_c\.is_active = true/);
   assert.match(db.calls[0].sql, /s\.is_active = true/);
   assert.match(db.calls[0].sql, /a_f\.is_active = true/);
   assert.match(db.calls[0].sql, /ts_f\.is_active = true/);
   assert.match(db.calls[0].sql, /ts_f\.start_local >= s\.opens_at/);
   assert.match(db.calls[0].sql, /ts_f\.end_local <= s\.closes_at/);
-  assert.deepEqual(db.calls[0].params, ['%100\\%\\_%', 1, '09:00']);
-  assert.match(db.calls[1].sql, /ORDER BY s\.id ASC/);
-  assert.deepEqual(db.calls[1].params, ['%100\\%\\_%', 1, '09:00', 10, 10]);
+  assert.deepEqual(db.calls[0].params, ['%100\\%\\_%', 1, 'SILENT', 'a', 1, '09:00', 2]);
+  assert.match(db.calls[0].sql, /ORDER BY x\.id ASC/);
 });
 
 test('repository getSpace filters inactive space and returns only active ordered slots', async () => {
@@ -173,8 +187,7 @@ test('repository getSpace filters inactive space and returns only active ordered
 test('service listSpaces validates paired date/startLocal, booking window, and full hour', async () => {
   const service = createDiscoveryService({
     repository: {
-      listSpaces: async () => ({ items: [], total: 0 }),
-      listCandidateSpacesForSlot: async () => [],
+      listCandidateSpaces: async () => [],
       getSpaceById: async () => null,
     },
     bookingService: {
@@ -190,50 +203,64 @@ test('service listSpaces validates paired date/startLocal, booking window, and f
   await assert.rejects(() => service.listSpaces({ date: '2030-01-01', startLocal: '09:00' }, STUDENT), (e) => e.status === 400 && e.code === 'OUTSIDE_BOOKING_WINDOW');
   await assert.rejects(() => service.listSpaces({ date: '2030-01-10', startLocal: '09:00' }, STUDENT), (e) => e.status === 400 && e.code === 'OUTSIDE_BOOKING_WINDOW');
   await assert.rejects(() => service.listSpaces({ date: '2030-01-03', startLocal: '09:30' }, STUDENT), (e) => e.status === 400 && e.code === 'INVALID_SLOT');
+  await assert.rejects(() => service.listSpaces({ minCapacity: 10, maxCapacity: 5 }, STUDENT), (e) => e.status === 400 && e.code === 'INVALID_INPUT');
 });
 
-test('service listSpaces onlyAvailable syncs once, filters through TV4 getAvailability, and paginates accurately', async () => {
+test('service listSpaces adds TV4 seat counts, filters onlyAvailable on the full list, then paginates', async () => {
   const events = [];
-  const candidates = [
-    { space: makeSpace(1), slotId: 101 },
-    { space: makeSpace(2), slotId: 202 },
-    { space: makeSpace(3), slotId: 303 },
-    { space: makeSpace(4), slotId: 404 },
-  ];
-  const availMap = {
-    1: makeAvailability(1, 101, '2030-01-03', [{ seatId: 1, seatCode: 'G01', deskId: 1, deskCode: 'B01', available: false, reason: 'BOOKED' }]),
-    2: makeAvailability(2, 202, '2030-01-03', [{ seatId: 2, seatCode: 'G01', deskId: 2, deskCode: 'B01', available: true, reason: 'AVAILABLE' }]),
-    3: makeAvailability(3, 303, '2030-01-03', [{ seatId: 3, seatCode: 'G01', deskId: 3, deskCode: 'B01', available: false, reason: 'MAINTENANCE' }]),
-    4: makeAvailability(4, 404, '2030-01-03', [{ seatId: 4, seatCode: 'G01', deskId: 4, deskCode: 'B01', available: true, reason: 'AVAILABLE' }]),
-  };
+  const candidates = [1, 2, 3, 4, 5].map((id) => makeSpace(id, { capacity: id * 2, matchingSlotId: id * 101 }));
+  const counts = { 1: [0, false], 2: [1, false], 3: [0, false], 4: [3, false], 5: [2, true] };
 
   const service = createDiscoveryService({
     repository: {
-      listCandidateSpacesForSlot: async () => candidates,
-      listSpaces: async () => { throw new Error('Should use candidate query'); },
+      listCandidateSpaces: async (filters) => {
+        events.push('candidates:' + filters.amenityIds.join('+'));
+        return candidates;
+      },
       getSpaceById: async () => null,
     },
     bookingService: {
       syncDueBookings: async () => { events.push('sync'); return { expired: 0, noShow: 0, completed: 0 }; },
-      getAvailability: async (input, actor) => {
+      getSeatSummary: async (input, actor, options) => {
         assert.deepEqual(actor, STUDENT);
-        events.push(`avail:${input.spaceId}:${input.slotId}`);
-        return availMap[input.spaceId];
+        assert.deepEqual(options, { alreadySynced: true });
+        events.push(`summary:${input.spaceIds.join(',')}:${input.date}:${input.startLocal}`);
+        return input.spaceIds.map((id) => ({ spaceId: id, slotId: id * 101, availableSeats: counts[id][0], myBooking: counts[id][1] }));
       },
+      getAvailability: async () => { throw new Error('List must use one aggregated summary call'); },
     },
     now: () => FIXED_NOW,
   });
 
-  const result = await service.listSpaces(
-    { date: '2030-01-03', startLocal: '09:00', onlyAvailable: true, page: 2, limit: 1 },
-    STUDENT
-  );
-
-  assert.deepEqual(events, ['sync', 'avail:1:101', 'avail:2:202', 'avail:3:303', 'avail:4:404']);
+  const query = { date: '2030-01-03', startLocal: '09:00', amenityId: 2, amenityIds: '3,2' };
+  const result = await service.listSpaces({ ...query, onlyAvailable: true, page: 2, limit: 1 }, STUDENT);
+  assert.deepEqual(events, ['candidates:2+3', 'sync', 'summary:1,2,3,4,5:2030-01-03:09:00']);
+  // Space 5 has free seats but the student already holds a seat at 09:00 elsewhere.
   assert.deepEqual(result.meta, { page: 2, limit: 1, total: 2 });
-  assert.equal(result.items.length, 1);
-  assert.equal(result.items[0].id, 4);
+  assert.deepEqual(result.items.map((sp) => [sp.id, sp.availableSeats, sp.hasOwnBooking]), [[4, 3, false]]);
   assert.equal(validateResponseExample('listSpaces', 200, { data: result.items, meta: result.meta }), true);
+
+  const sorted = await service.listSpaces({ ...query, sort: 'availableDesc', page: 1, limit: 10 }, STUDENT);
+  assert.deepEqual(sorted.items.map((sp) => sp.id), [4, 5, 2, 3, 1]);
+  assert.equal(sorted.meta.total, 5);
+});
+
+test('discovery sorting and amenity parsing are stable and complete', () => {
+  const rooms = [
+    makeSpace(1, { name: 'Bàn B', capacity: 20, availableSeats: 2 }),
+    makeSpace(2, { name: 'Ánh sáng', capacity: 12, availableSeats: 9 }),
+    makeSpace(3, { name: 'Cửa sổ', capacity: 20, availableSeats: 2 }),
+  ];
+  assert.deepEqual(sortSpaces(rooms, undefined).map((r) => r.id), [1, 2, 3]);
+  assert.deepEqual(sortSpaces(rooms, 'availableDesc').map((r) => r.id), [2, 1, 3]);
+  assert.deepEqual(sortSpaces(rooms, 'capacityAsc').map((r) => r.id), [2, 1, 3]);
+  assert.deepEqual(sortSpaces(rooms, 'capacityDesc').map((r) => r.id), [1, 3, 2]);
+  assert.deepEqual(sortSpaces(rooms, 'name').map((r) => r.id), [2, 1, 3]);
+  // Without a date, availableDesc falls back to capacity.
+  const noDate = rooms.map((r) => ({ ...r, availableSeats: null }));
+  assert.deepEqual(sortSpaces(noDate, 'availableDesc').map((r) => r.id), [1, 3, 2]);
+  assert.deepEqual(parseAmenityIds({ amenityId: 4, amenityIds: '2,4,1' }), [1, 2, 4]);
+  assert.deepEqual(parseAmenityIds({}), []);
 });
 
 test('service getAvailability sanitizes extra student fields, syncs first, and tolerates transient sync errors', async () => {
@@ -290,11 +317,12 @@ test('service getAvailability sanitizes extra student fields, syncs first, and t
 test('service propagates 501 NOT_IMPLEMENTED from BookingService honestly', async () => {
   const service = createDiscoveryService({
     repository: {
-      listCandidateSpacesForSlot: async () => [{ space: makeSpace(1), slotId: 1 }],
+      listCandidateSpaces: async () => [makeSpace(1)],
     },
     bookingService: {
       syncDueBookings: async () => { throw new AppError(501, 'NOT_IMPLEMENTED', 'Chưa triển khai'); },
       getAvailability: async () => { throw new AppError(501, 'NOT_IMPLEMENTED', 'Chưa triển khai'); },
+      getSeatSummary: async () => { throw new AppError(501, 'NOT_IMPLEMENTED', 'Chưa triển khai'); },
     },
     now: () => FIXED_NOW,
   });
@@ -320,7 +348,7 @@ test('discovery handlers enforce OpenAPI validation, student-only access, and re
   const handlers = createHandlers({
     service: createDiscoveryService({
       repository: {
-        listSpaces: async () => ({ items: [makeSpace(1)], total: 1 }),
+        listCandidateSpaces: async () => [makeSpace(1)],
         getSpaceById: async (id) => (id === 1 ? { space: makeSpace(1), slots: [{ id: 1, spaceId: 1, startLocal: '08:00', endLocal: '09:00', isActive: true }] } : null),
       },
       bookingService: {
@@ -328,6 +356,14 @@ test('discovery handlers enforce OpenAPI validation, student-only access, and re
         getAvailability: async ({ spaceId, date, slotId }) => makeAvailability(spaceId, slotId, date, [
           { seatId: 1, seatCode: 'G01', deskId: 1, deskCode: 'B01', available: true, reason: 'AVAILABLE' },
         ]),
+        getSpaceCalendar: async ({ spaceId }) => ({
+          spaceId, from: '2030-01-02', to: '2030-01-09', today: '2030-01-02', slotMinutes: 60,
+          slots: [{ id: 1, startLocal: '08:00', endLocal: '09:00' }],
+          days: [{ date: '2030-01-02', isToday: true,
+            quota: { date: '2030-01-02', limitSlots: 6, usedSlots: 0, remainingSlots: 6, slotMinutes: 60 },
+            cells: [{ slotId: 1, startAt: '2030-01-02T01:00:00.000Z', endAt: '2030-01-02T02:00:00.000Z',
+              state: 'PAST', availableSeats: 0, totalSeats: 1, myBooking: false }] }],
+        }),
       },
       now: () => FIXED_NOW,
     }),
@@ -366,6 +402,11 @@ test('discovery handlers enforce OpenAPI validation, student-only access, and re
   assert.equal(r3.out.statusCode, 200);
   assert.equal(validateResponseExample('getAvailability', 200, r3.out.body), true);
 
+  const r4 = makeRes();
+  await handlers.getSpaceCalendar(makeReq({ path: { id: 1 }, query: {} }), r4);
+  assert.equal(r4.out.statusCode, 200);
+  assert.equal(validateResponseExample('getSpaceCalendar', 200, r4.out.body), true);
+
   // ADMIN must be denied with 403 FORBIDDEN on student-only discovery routes.
   const roleGuard = requireRoles(['STUDENT']);
   let nextCalled = false;
@@ -390,6 +431,16 @@ test('OpenAPI parameter validation rejects bad discovery queries and paths', () 
   const valid = validateOperation('listSpaces', { query: { onlyAvailable: 'true', date: '2030-01-03', startLocal: '09:00', amenityId: '2' } });
   assert.equal(valid.query.onlyAvailable, true);
   assert.equal(valid.query.amenityId, 2);
+
+  for (const query of [{ amenityIds: '1,,2' }, { amenityIds: 'a' }, { spaceType: 'LIBRARY' }, { floor: '100' },
+    { minCapacity: '-1' }, { sort: 'random' }, { building: 'x'.repeat(41) }])
+    assert.throws(() => validateOperation('listSpaces', { query }), /Dữ liệu không hợp lệ/, JSON.stringify(query));
+  const combined = validateOperation('listSpaces', { query: {
+    amenityIds: '1,3', spaceType: 'GROUP', building: 'A', floor: '1', minCapacity: '10', maxCapacity: '30', sort: 'capacityDesc',
+  } });
+  assert.deepEqual([combined.query.floor, combined.query.minCapacity, combined.query.maxCapacity], [1, 10, 30]);
+  assert.throws(() => validateOperation('getSpaceCalendar', { path: { id: '0' } }), /Dữ liệu không hợp lệ/);
+  assert.throws(() => validateOperation('getMyBookingQuota', { query: { date: '2030-02-30' } }), /Dữ liệu không hợp lệ/);
 });
 
 test('frontend discovery utils handle desk grouping, handoff URL, hours, dates, and errors', () => {

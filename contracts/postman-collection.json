@@ -525,8 +525,8 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": "{{baseUrl}}/spaces",
-            "description": "Hợp đồng listSpaces; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+            "url": "{{baseUrl}}/spaces?page=1&limit=20&date={{date}}&startLocal=08:00&spaceType=SILENT&minCapacity=10&sort=availableDesc",
+            "description": "Lọc kết hợp: q, amenityId/amenityIds, spaceType, building, floor, minCapacity, maxCapacity, onlyAvailable, date + startLocal; sort = availableDesc | capacityAsc | capacityDesc | name. Phiên STUDENT."
           }
         },
         {
@@ -545,6 +545,15 @@
             "header": [],
             "url": "{{baseUrl}}/spaces/{{id}}/availability?date={{date}}&slotId={{slotId}}",
             "description": "Hợp đồng getAvailability; hiện 501 cho nghiệp vụ đến khi hoàn thành. Chọn role/session phù hợp."
+          }
+        },
+        {
+          "name": "getSpaceCalendar",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/spaces/{{id}}/calendar",
+            "description": "Lịch chỗ trống của một phòng cho hôm nay đến +7 ngày, kèm hạn mức từng ngày. Phiên STUDENT."
           }
         }
       ]
@@ -577,6 +586,15 @@
                 }
               }
             }
+          }
+        },
+        {
+          "name": "getMyBookingQuota",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/me/booking-quota?date={{date}}",
+            "description": "Hạn mức 6 giờ/ngày của sinh viên đăng nhập. Phiên STUDENT."
           }
         }
       ]

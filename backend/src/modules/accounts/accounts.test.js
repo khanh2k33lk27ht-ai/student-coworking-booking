@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
+import { migrationsSql } from '../../../tests/helpers/sql.js';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -63,7 +63,7 @@ test('accounts via production Express router and PostgreSQL', {
   process.env.JWT_SECRET = secret();
   const pool = getPool();
   assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name, schema);
-  await pool.query(await readFile(new URL('../../../../database/migrations/001_initial.sql', import.meta.url), 'utf8'));
+  await pool.query(await migrationsSql());
   server = createApp().listen(0, '127.0.0.1');
   await once(server, 'listening');
   const base = 'http://127.0.0.1:' + server.address().port + '/api/v1';

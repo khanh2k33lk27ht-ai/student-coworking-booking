@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import express from 'express';
@@ -14,6 +13,7 @@ import { createBookingHandler } from './routes.js';
 import { checkDate, validateCommand } from './rules.js';
 import { createBooking, getAvailability, transitionBooking, syncDueBookings } from './service.js';
 import { BOOKING_ACTION as A, BOOKING_STATUS as S, ROLE, CONFIG } from '../../../../contracts/domain.js';
+import { legacyFixtureSql, migrationsSql } from '../../../tests/helpers/sql.js';
 
 const student = { id: 1, role: ROLE.STUDENT, isActive: true };
 const other = { ...student, id: 2 };
@@ -67,8 +67,8 @@ test('BookingService PostgreSQL', { skip: !url && 'Set TV4_TEST_DATABASE_URL to 
   process.env.DATABASE_URL = local.href;
   const pool = getPool();
   assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name, schema);
-  for (const path of ['migrations/001_initial.sql', 'seeds/001_resources.sql'])
-    await pool.query(await readFile(new URL('../../../../database/' + path, import.meta.url), 'utf8'));
+  await pool.query(await migrationsSql());
+  await pool.query(await legacyFixtureSql());
   await pool.query(`
     INSERT INTO users(email,full_name,password_hash,role) VALUES
       ('s1@example.invalid','S1','disabled','STUDENT'), ('s2@example.invalid','S2','disabled','STUDENT'),

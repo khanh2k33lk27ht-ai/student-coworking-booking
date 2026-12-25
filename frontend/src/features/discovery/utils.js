@@ -19,6 +19,51 @@ export const SEAT_REASON_META = Object.freeze({
   STUDENT_SLOT_CONFLICT: { label: 'Bạn đã có đơn khung giờ này', short: 'Trùng giờ', cls: 'conflict' },
 });
 
+/** Labels for SpaceType (contracts/domain.js SPACE_TYPE). */
+export const SPACE_TYPE_META = Object.freeze({
+  SILENT: { label: 'Học cá nhân yên tĩnh', short: 'Yên tĩnh', image: 'silent' },
+  GROUP: { label: 'Học nhóm', short: 'Học nhóm', image: 'group' },
+  OPEN: { label: 'Không gian mở', short: 'Không gian mở', image: 'open' },
+  COMPUTER: { label: 'Phòng máy tính', short: 'Phòng máy', image: 'computer' },
+  WINDOW: { label: 'Học cạnh cửa sổ', short: 'Cạnh cửa sổ', image: 'window' },
+  FOCUS: { label: 'Học tập trung', short: 'Tập trung', image: 'focus' },
+  GENERAL: { label: 'Phòng học chung', short: 'Chung', image: 'general' },
+});
+export const spaceTypeMeta = (type) => SPACE_TYPE_META[type] || SPACE_TYPE_META.GENERAL;
+
+/** "Tòa A · Tầng 1" from building/floor, falling back to the free-text location. */
+export function locationLabel(space) {
+  if (!space) return '';
+  const parts = [];
+  if (space.building) parts.push('Tòa ' + space.building);
+  if (space.floor !== null && space.floor !== undefined) parts.push('Tầng ' + space.floor);
+  return parts.length ? parts.join(' · ') : space.location || '';
+}
+
+/**
+ * Availability level from the share of free seats, so a 12-seat and a 32-seat room are judged
+ * alike. HIGH ≥ 40 %, LOW > 0, FULL = 0; PAST and empty rooms are CLOSED.
+ */
+export const LOW_AVAILABILITY_RATIO = 0.4;
+export function availabilityLevel(available, total, { past = false } = {}) {
+  if (past || !total) return 'closed';
+  if (available <= 0) return 'full';
+  return available / total >= LOW_AVAILABILITY_RATIO ? 'high' : 'low';
+}
+export const AVAILABILITY_LEVEL_META = Object.freeze({
+  high: { label: 'Còn nhiều chỗ' },
+  low: { label: 'Còn ít chỗ' },
+  full: { label: 'Hết chỗ' },
+  closed: { label: 'Đã qua / ngoài giờ' },
+});
+
+/** Hours a student booked: one booking is one 60-minute slot. */
+export function quotaText(quota) {
+  if (!quota) return '';
+  const hours = (slots) => (slots * quota.slotMinutes) / 60;
+  return `Đã sử dụng ${hours(quota.usedSlots)}/${hours(quota.limitSlots)} giờ – Còn ${hours(quota.remainingSlots)} giờ đặt chỗ`;
+}
+
 export function getTodayLocal(now = new Date()) {
   const parts = vnDateFormatter.formatToParts(now);
   const y = parts.find((p) => p.type === 'year')?.value;
@@ -112,6 +157,8 @@ export function describeDiscoveryError(error) {
     case 'MAINTENANCE_BLOCKED':
     case 'STUDENT_SLOT_CONFLICT':
       return 'Trạng thái ghế đã thay đổi (409). Vui lòng tải lại và chọn ghế khác.';
+    case 'DAILY_BOOKING_LIMIT_EXCEEDED':
+      return `Bạn đã dùng hết hạn mức ${CONFIG.MAX_DAILY_BOOKING_SLOTS} giờ trong ngày này. Hủy một đơn chưa bắt đầu hoặc chọn ngày khác.`;
     case 'FORBIDDEN':
       return 'Chỉ tài khoản Sinh viên mới truy cập được danh sách đặt chỗ học.';
     case 'NOT_IMPLEMENTED':
