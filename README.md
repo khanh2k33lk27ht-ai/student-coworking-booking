@@ -89,6 +89,18 @@ Dùng `Ctrl+C` ở từng terminal để dừng. Dữ liệu vẫn được lưu
 3. **Sinh viên** tải lại [Đơn của tôi](http://localhost:5173/student/bookings). Đơn đã duyệt có trạng thái `CONFIRMED`. Để thử hủy, hủy trước giờ bắt đầu và kiểm tra lại ghế trống.
 4. Nếu giữ đơn, **quản trị viên** dùng mã tại [Nhận và trả chỗ](http://localhost:5173/admin/check-in-out) khi đến giờ. Để xem đơn ngày mai trên [Tổng quan](http://localhost:5173/admin/dashboard), chọn khoảng ngày bao gồm ngày mai.
 
+## Gia hạn tại chỗ
+
+Sau khi cập nhật mã nguồn, chạy `npm.cmd run db:migrate` để áp dụng migration 003 rồi khởi động lại backend và frontend.
+
+1. Mở **Đơn của tôi** khi đơn đã được check-in. Trong 15 phút cuối, chọn **Gia hạn +60 phút**.
+2. Kiểm tra ghế, khung giờ tiếp theo và hạn mức còn lại rồi chọn **Xác nhận gia hạn**. Hệ thống kiểm tra lại khi lưu. Xem trước không giữ ghế.
+3. Sinh viên tiếp tục ngồi tại ghế cũ. Admin dùng mã gốc để trả chỗ, kể cả sau khi chuyển giờ. Trả sớm sẽ hủy giờ gia hạn chưa bắt đầu và hoàn lại hạn mức của giờ đó.
+
+Mỗi phiên được nối tối đa 2 lần, trong giới hạn 6 giờ/ngày. Phòng phải còn mở và ghế phải hoạt động, trống, không bảo trì. Sinh viên không được trùng lịch. Mỗi giờ là một đơn riêng để giữ nguyên cách tính hạn mức và thống kê theo khung giờ. Chi tiết đơn hiển thị mã gốc và khoảng thời gian của phiên.
+
+Backend cung cấp `GET /api/v1/bookings/{id}/extension-eligibility` và `POST /api/v1/bookings/{id}/extend` cho chủ đơn. Dùng ID của giờ đang sử dụng. Đơn nối tiếp được xác nhận ngay, tự chuyển sang đang sử dụng khi đồng bộ và không yêu cầu check-in lại.
+
 ## Vòng đời đơn đặt chỗ
 
 Mỗi đơn giữ một ghế trong 60 phút, bắt đầu vào giờ tròn theo giờ Việt Nam. Sinh viên có thể đặt từ hôm nay đến 7 ngày tới, trước giờ bắt đầu. Mỗi sinh viên chỉ được giữ một chỗ trong cùng khung giờ và tối đa **6 giờ (6 khung) mỗi ngày** trên tất cả phòng. Đơn `PENDING`, `CONFIRMED`, `IN_USE`, `COMPLETED`, `NO_SHOW` được tính; đơn `CANCELLED`, `REJECTED`, `EXPIRED` không tính.

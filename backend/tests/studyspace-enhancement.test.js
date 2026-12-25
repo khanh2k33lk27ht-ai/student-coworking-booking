@@ -62,7 +62,7 @@ async function roomCounts(db) {
 test('Database: fresh migrate + official seed, re-runs and legacy upgrade', { skip }, async t => {
   await t.test('empty database gets exactly 6 rooms and 128 seats; seed and migrate are idempotent', async t => {
     const { db } = await withSchema(t, 'seed');
-    assert.deepEqual(await applyMigrations(db), ['001_initial.sql', '002_space_metadata.sql']);
+    assert.deepEqual(await applyMigrations(db), ['001_initial.sql', '002_space_metadata.sql', '003_booking_extensions.sql']);
     assert.deepEqual(await applyMigrations(db), []);
     for (let run = 0; run < 2; run++) {
       await applySeeds(db);
@@ -94,7 +94,7 @@ test('Database: fresh migrate + official seed, re-runs and legacy upgrade', { sk
       VALUES ('BK-LEGACY0001',$1,1,$2,'2030-01-02T01:00:00Z','2030-01-02T02:00:00Z','COMPLETED')`, [user.id, slot.id]);
     const powerId = (await db.query(`SELECT id FROM amenities WHERE name='Ổ điện'`)).rows[0].id;
 
-    assert.deepEqual(await applyMigrations(db), ['001_initial.sql (baseline)', '002_space_metadata.sql']);
+    assert.deepEqual(await applyMigrations(db), ['001_initial.sql (baseline)', '002_space_metadata.sql', '003_booking_extensions.sql']);
     const legacy = (await db.query(`SELECT space_type, layout_type, code FROM spaces ORDER BY id`)).rows;
     assert.deepEqual(legacy, [{ space_type: 'GENERAL', layout_type: 'STANDARD', code: null }, { space_type: 'GENERAL', layout_type: 'STANDARD', code: null }]);
     await applySeeds(db);

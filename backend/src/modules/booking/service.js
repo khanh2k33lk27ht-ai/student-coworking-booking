@@ -137,6 +137,86 @@ export async function getSpaceCalendar({ spaceId }, actor, options = {}) {
   };
 }
 
+export async function extendBooking(bookingId, actor, options = {}) {
+  requireActor(actor, ROLE.STUDENT);
+  try {
+    return await inTransaction(options.tx, async tx => {
+      const ref = await repo.findBooking(tx, { bookingId });
+      if (!ref || ref.user_id !== actor.id) throw missing();
+      const { space_id: spaceId, seat_id: seatId } = ref;
+      await lockSpaces(tx, [spaceId]);
+      await lockSeats(tx, [seatId]);
+      await lockUsers(tx, [actor.id]);
+      await lockBookings(tx, [bookingId]);
+      await verifyUser(tx, actor);
+      const parent = await repo.findBooking(tx, { bookingId });
+      const now = clock(options);
+      const remaining = parent.end_at - now;
+      if (parent.status !== 'IN_USE' || remaining <= 0 || now < parent.start_at) throw invalidState();
+      if (remaining > CONFIG.EXTENSION_WINDOW_MINUTES * 60000)
+        throw new AppError(409, 'EXTENSION_TOO_EARLY', 'Chỉ được gia hạn trong 15 phút cuối.');
+      if (parent.extension_count >= CONFIG.MAX_EXTENSIONS)
+        throw new AppError(409, 'EXTENSION_LIMIT', 'Phiên học đã gia hạn đủ 2 lần.');
+
+      const date = localDate(parent.end_at);
+      const { rows: [next] } = await tx.query(`
+        SELECT t.id FROM time_slots t JOIN spaces sp ON sp.id=t.space_id
+        WHERE t.space_id=$1 AND t.is_active AND sp.is_active
+          AND t.start_local>=sp.opens_at AND t.end_local<=sp.closes_at
+          AND t.start_local=($2::timestamptz AT TIME ZONE $3)::time`,
+      [spaceId, parent.end_at, CONFIG.TIME_ZONE]);
+      if (!next || date !== localDate(parent.start_at))
+        throw new AppError(409, 'NO_NEXT_SLOT', 'Phòng không có khung giờ liền kề đang mở.');
+      const slot = await repo.readSlot(tx, { spaceId, slotId: next.id, date });
+      const [seat] = await repo.readSeats(tx, { spaceId, seatId, startAt: slot.startAt, userId: actor.id, now });
+      if (seat?.reason === 'MAINTENANCE') throw new AppError(409, 'MAINTENANCE_BLOCKED', 'Ghế có lịch bảo trì.');
+      if (seat?.reason === 'STUDENT_SLOT_CONFLICT') throw studentConflict();
+      if (!seat?.available) throw new AppError(409, 'SEAT_UNAVAILABLE', 'Ghế không khả dụng hoặc đã được đặt cho giờ tiếp theo.');
+      const used = (await repo.countDailyUsage(tx, { userId: actor.id, from: date, to: date, now })).get(date) ?? 0;
+      const quota = quotaDto(date, used);
+      if (!quota.remainingSlots) throw dailyLimit(quota);
+      if (options.preview) return {
+        eligible: true, bookingId, currentEndTime: slot.startAt, newEndTime: slot.endAt,
+        extensionCount: parent.extension_count, remainingExtensions: CONFIG.MAX_EXTENSIONS - parent.extension_count,
+        remainingDailyMinutes: quota.remainingSlots * quota.slotMinutes, extensionMinutes: quota.slotMinutes,
+      };
+      return repo.insertBooking(tx, { parent, seatId, userId: actor.id, slotId: next.id, ...slot, now });
+    });
+  } catch (error) {
+    if (error.code === '23505') {
+      if (error.constraint === 'bookings_active_user_slot') throw studentConflict();
+      throw seatConflict();
+    }
+    if (options.preview && error.status === 409)
+      return { eligible: false, reason: error.code, message: error.message };
+    throw error;
+  }
+}
+
+// The space and seat locks serialize handover, manual checkout and maintenance.
+async function successor(tx, row) {
+  const { rows: [link] } = await tx.query(`
+    SELECT id FROM bookings WHERE extended_from_id=$1 AND user_id=$2 AND seat_id=$3
+      AND start_at=$4 AND status IN ('CONFIRMED','IN_USE','COMPLETED') FOR UPDATE`,
+  [row.id, row.user_id, row.seat_id, row.end_at]);
+  return link && repo.findBooking(tx, { bookingId: link.id });
+}
+
+async function handover(tx, row, now, early) {
+  const next = await successor(tx, row);
+  if (next?.status !== 'CONFIRMED') return;
+  if (early) {
+    await repo.saveTransition(tx, next, { status: 'CANCELLED', now, reason: 'Trả chỗ trước giờ gia hạn' });
+    return;
+  }
+  // A delayed sync can span the entire extension. Never charge a no-show.
+  const finished = now >= next.end_at;
+  await repo.saveTransition(tx, next, {
+    status: finished ? 'COMPLETED' : 'IN_USE', now, checkedInAt: next.start_at,
+    checkedOutAt: finished ? next.end_at : null,
+  });
+}
+
 export async function transitionBooking(command, actor, options = {}) {
   const { action, reason, bookingId, code } = command;
   const rule = validateCommand(command, actor, options.tx);
@@ -150,9 +230,21 @@ export async function transitionBooking(command, actor, options = {}) {
     await lockUsers(tx, users);
     await lockBookings(tx, [ref.id]);
     if (actor) await verifyUser(tx, actor);
-    const row = await repo.findBooking(tx, { bookingId: ref.id });
+    let row = await repo.findBooking(tx, { bookingId: ref.id });
+    if (action === A.CHECK_OUT) {
+      while (row?.status === 'COMPLETED') row = await successor(tx, row);
+      if (!row) throw invalidState();
+    }
+    if (row?.extended_from_id && (action === A.CHECK_IN || action === A.NO_SHOW)) throw invalidState();
     if (!row || (action === A.CANCEL && row.user_id !== actor.id)) throw missing();
     const now = clock(options);
+    if (action === A.CHECK_OUT && row.status === 'IN_USE' && now >= row.end_at) {
+      const next = await successor(tx, row);
+      if (next?.status === 'CONFIRMED' && now < next.end_at) {
+        await repo.saveTransition(tx, row, { status: 'COMPLETED', now, checkedOutAt: row.end_at });
+        row = { ...next, status: 'IN_USE', checked_in_at: next.start_at };
+      }
+    }
     const due = dueAction(row, now);
     const effective = !rule.system && due ? due : action;
     const status = nextStatus(row, effective, now);
@@ -160,9 +252,11 @@ export async function transitionBooking(command, actor, options = {}) {
       status, now,
       reason: effective === A.REJECT || effective === A.CANCEL || effective === A.CANCEL_BY_MAINTENANCE
         ? reason?.trim() ?? null : null,
-      checkedInAt: effective === A.CHECK_IN ? now : null,
+      checkedInAt: effective === A.CHECK_IN ? now : row.checked_in_at,
       checkedOutAt: effective === A.COMPLETE ? row.end_at : effective === A.CHECK_OUT ? now : null,
     });
+    if (effective === A.COMPLETE || effective === A.CHECK_OUT)
+      await handover(tx, row, now, effective === A.CHECK_OUT);
     return { booking, autoClosed: effective !== action };
   });
   // Commit the due transition before reporting a late action. A caller-owned tx controls its own rollback.

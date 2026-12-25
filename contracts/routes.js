@@ -487,6 +487,28 @@ export const operations = {
     ],
     "bodyRequired": false,
     "successStatus": 200
+  },
+  "getExtensionEligibility": {
+    "method": "GET",
+    "path": "/bookings/{id}/extension-eligibility",
+    "module": "booking",
+    "owner": "TV4",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
+  },
+  "extendBooking": {
+    "method": "POST",
+    "path": "/bookings/{id}/extend",
+    "module": "booking",
+    "owner": "TV4",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": false,
+    "successStatus": 201
   }
 };
 export function resolveOperation(id, pathParams={}, query={}) {
