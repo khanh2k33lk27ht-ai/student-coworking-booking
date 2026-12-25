@@ -11,16 +11,26 @@ function mapAmenities(raw) {
   return raw.map((item) => ({ id: Number(item.id), name: item.name }));
 }
 
-function mapPublicSpace(row) {
+/** PublicSpace DTO. Seat counts for a date/slot are filled in by the service, never stored. */
+export function mapPublicSpace(row) {
   return {
     id: Number(row.id),
+    code: row.code ?? null,
     name: row.name,
+    spaceType: row.space_type ?? 'GENERAL',
+    layoutType: row.layout_type ?? 'STANDARD',
+    building: row.building ?? null,
+    floor: row.floor == null ? null : Number(row.floor),
     location: row.location,
     description: row.description ?? null,
     rules: row.rules ?? null,
     opensAt: formatTimeHHMM(row.opens_at),
     closesAt: formatTimeHHMM(row.closes_at),
     amenities: mapAmenities(row.amenities),
+    capacity: Number(row.capacity ?? 0),
+    availableSeats: null,
+    hasOwnBooking: null,
+    matchingSlotId: row.matching_slot_id == null ? null : Number(row.matching_slot_id),
   };
 }
 
@@ -34,20 +44,45 @@ function mapTimeSlot(row) {
   };
 }
 
-function buildListFilters({ q, amenityId, startLocal }) {
+/** Active seats in active desks: the room's bookable capacity. */
+const CAPACITY_SUBQUERY = `(
+  SELECT COUNT(*)::int FROM seats st_c JOIN desks dk_c ON dk_c.id = st_c.desk_id
+  WHERE dk_c.space_id = s.id AND st_c.is_active = true AND dk_c.is_active = true
+) AS capacity`;
+
+const AMENITIES_SUBQUERY = `
+  COALESCE(
+    (
+      SELECT json_agg(json_build_object('id', a.id, 'name', a.name) ORDER BY a.id ASC)
+      FROM space_amenities sa
+      JOIN amenities a ON a.id = sa.amenity_id
+      WHERE sa.space_id = s.id AND a.is_active = true
+    ),
+    '[]'::json
+  ) AS amenities
+`;
+
+const SPACE_COLUMNS = `s.id, s.code, s.name, s.space_type, s.layout_type, s.building, s.floor,
+  s.location, s.description, s.rules, s.opens_at, s.closes_at`;
+
+export function buildListFilters({ q, amenityIds = [], spaceType, building, floor, startLocal }) {
   const where = ['s.is_active = true'];
   const params = [];
+  const add = (value) => {
+    params.push(value);
+    return `$${params.length}`;
+  };
 
   const keyword = typeof q === 'string' ? q.trim() : '';
   if (keyword) {
-    params.push(`%${escapeLike(keyword)}%`);
-    const p = `$${params.length}`;
-    where.push(`(s.name ILIKE ${p} ESCAPE '\\' OR s.location ILIKE ${p} ESCAPE '\\')`);
+    const p = add(`%${escapeLike(keyword)}%`);
+    where.push(`(s.name ILIKE ${p} ESCAPE '\\' OR s.location ILIKE ${p} ESCAPE '\\'`
+      + ` OR COALESCE(s.code, '') ILIKE ${p} ESCAPE '\\' OR COALESCE(s.building, '') ILIKE ${p} ESCAPE '\\')`);
   }
 
-  if (amenityId !== undefined) {
-    params.push(amenityId);
-    const p = `$${params.length}`;
+  // Every requested amenity must be linked and active (AND semantics).
+  for (const amenityId of amenityIds) {
+    const p = add(amenityId);
     where.push(
       `EXISTS (
         SELECT 1
@@ -60,10 +95,13 @@ function buildListFilters({ q, amenityId, startLocal }) {
     );
   }
 
+  if (spaceType !== undefined) where.push(`s.space_type = ${add(spaceType)}`);
+  if (building !== undefined && building.trim()) where.push(`lower(s.building) = lower(${add(building.trim())})`);
+  if (floor !== undefined) where.push(`s.floor = ${add(floor)}`);
+
   let slotSelect = 'NULL::int AS matching_slot_id';
   if (startLocal !== undefined) {
-    params.push(startLocal);
-    const p = `$${params.length}`;
+    const p = add(startLocal);
     where.push(
       `EXISTS (
         SELECT 1
@@ -88,79 +126,46 @@ function buildListFilters({ q, amenityId, startLocal }) {
     ) AS matching_slot_id`;
   }
 
-  return { whereSql: where.join(' AND '), params, slotSelect };
+  return { whereSql: where.join(' AND '), params, slotSelect, add };
 }
-
-const AMENITIES_SUBQUERY = `
-  COALESCE(
-    (
-      SELECT json_agg(json_build_object('id', a.id, 'name', a.name) ORDER BY a.id ASC)
-      FROM space_amenities sa
-      JOIN amenities a ON a.id = sa.amenity_id
-      WHERE sa.space_id = s.id AND a.is_active = true
-    ),
-    '[]'::json
-  ) AS amenities
-`;
 
 /**
  * TV3 — Read-only repository for active spaces, amenities and time slots.
- * Never queries bookings or maintenance_blocks directly; seat availability is owned by TV4 BookingService.
+ * Never queries bookings or maintenance_blocks; seat availability is owned by TV4 BookingService.
  */
 export function createDiscoveryRepository(db = getPool) {
   const exec = (text, values) => (typeof db === 'function' ? db() : db).query(text, values);
 
-  async function listSpaces({ page, limit, q, amenityId, startLocal }) {
-    const { whereSql, params, slotSelect } = buildListFilters({ q, amenityId, startLocal });
-
-    const countResult = await exec(`SELECT COUNT(*)::int AS total FROM spaces s WHERE ${whereSql}`, params);
-    const total = Number(countResult.rows[0]?.total ?? 0);
-
-    const offset = (page - 1) * limit;
-    const dataParams = [...params, limit, offset];
-    const limitIdx = dataParams.length - 1;
-    const offsetIdx = dataParams.length;
-
-    const rowsResult = await exec(
-      `SELECT s.id, s.name, s.location, s.description, s.rules, s.opens_at, s.closes_at,
-              ${AMENITIES_SUBQUERY},
-              ${slotSelect}
-       FROM spaces s
-       WHERE ${whereSql}
-       ORDER BY s.id ASC
-       LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
-      dataParams
-    );
-
-    return {
-      items: rowsResult.rows.map(mapPublicSpace),
-      total,
-    };
-  }
-
-  /** Fetch all matching active spaces with their matching active slotId for onlyAvailable filtering via TV4. */
-  async function listCandidateSpacesForSlot({ q, amenityId, startLocal }) {
-    const { whereSql, params, slotSelect } = buildListFilters({ q, amenityId, startLocal });
+  /**
+   * Every active space matching the resource filters, ordered by id. Not paginated: the service
+   * may still filter by live availability and sort, then paginates the complete result.
+   */
+  async function listCandidateSpaces({ minCapacity, maxCapacity, ...filters } = {}) {
+    const { whereSql, params, slotSelect, add } = buildListFilters(filters);
+    const outer = [];
+    if (minCapacity !== undefined) outer.push(`x.capacity >= ${add(minCapacity)}`);
+    if (maxCapacity !== undefined) outer.push(`x.capacity <= ${add(maxCapacity)}`);
     const result = await exec(
-      `SELECT s.id, s.name, s.location, s.description, s.rules, s.opens_at, s.closes_at,
-              ${AMENITIES_SUBQUERY},
-              ${slotSelect}
-       FROM spaces s
-       WHERE ${whereSql}
-       ORDER BY s.id ASC`,
+      `SELECT * FROM (
+         SELECT ${SPACE_COLUMNS},
+                ${AMENITIES_SUBQUERY},
+                ${CAPACITY_SUBQUERY},
+                ${slotSelect}
+         FROM spaces s
+         WHERE ${whereSql}
+       ) x
+       ${outer.length ? 'WHERE ' + outer.join(' AND ') : ''}
+       ORDER BY x.id ASC`,
       params
     );
-
-    return result.rows.map((row) => ({
-      space: mapPublicSpace(row),
-      slotId: row.matching_slot_id == null ? null : Number(row.matching_slot_id),
-    }));
+    return result.rows.map(mapPublicSpace);
   }
 
   async function getSpaceById(spaceId) {
     const spaceResult = await exec(
-      `SELECT s.id, s.name, s.location, s.description, s.rules, s.opens_at, s.closes_at,
-              ${AMENITIES_SUBQUERY}
+      `SELECT ${SPACE_COLUMNS},
+              ${AMENITIES_SUBQUERY},
+              ${CAPACITY_SUBQUERY}
        FROM spaces s
        WHERE s.id = $1 AND s.is_active = true`,
       [spaceId]
@@ -186,5 +191,5 @@ export function createDiscoveryRepository(db = getPool) {
     };
   }
 
-  return { listSpaces, listCandidateSpacesForSlot, getSpaceById };
+  return { listCandidateSpaces, getSpaceById };
 }

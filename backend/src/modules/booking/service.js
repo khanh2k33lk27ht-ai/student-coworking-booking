@@ -1,14 +1,23 @@
-import { BOOKING_ACTION as A, ROLE } from '../../../../contracts/domain.js';
+import { BOOKING_ACTION as A, CONFIG, ROLE } from '../../../../contracts/domain.js';
 import { getPool, withTransaction } from '../../config/database.js';
 import { AppError } from '../../http/respond.js';
 import { lockSpaces, lockSeats, lockUsers, lockBookings } from './locks.js';
-import { checkDate, dueAction, invalidState, missing, nextStatus, requireActor, validateCommand } from './rules.js';
+import { addDays, checkDate, dueAction, invalidState, localDate, missing, nextStatus, requireActor, validateCommand } from './rules.js';
 import * as repo from './repository.js';
 
 const inTransaction = (tx, work) => tx ? work(tx) : withTransaction(work);
 const seatConflict = () => new AppError(409, 'SEAT_UNAVAILABLE', 'Ghế này vừa được đặt. Hãy chọn ghế khác.');
 const studentConflict = () => new AppError(409, 'STUDENT_SLOT_CONFLICT', 'Bạn đã có đơn trong khung giờ này.');
 const clock = options => options.now ?? new Date();
+
+/** Daily quota DTO. One booking is one slot of CONFIG.SLOT_MINUTES. */
+export function quotaDto(date, usedSlots) {
+  const limitSlots = CONFIG.MAX_DAILY_BOOKING_SLOTS;
+  return { date, limitSlots, usedSlots, remainingSlots: Math.max(0, limitSlots - usedSlots), slotMinutes: CONFIG.SLOT_MINUTES };
+}
+const dailyLimit = quota => new AppError(409, 'DAILY_BOOKING_LIMIT_EXCEEDED',
+  'Bạn đã đặt đủ ' + quota.limitSlots * quota.slotMinutes / 60 + ' giờ trong ngày ' + quota.date.split('-').reverse().join('/')
+  + '. Hủy một đơn chưa bắt đầu hoặc chọn ngày khác.', { quota });
 
 async function verifyUser(tx, actor) {
   const { rows: [user] } = await tx.query('SELECT role,is_active,token_version FROM users WHERE id=$1', [actor.id]);
@@ -36,6 +45,9 @@ export async function createBooking({ seatId, slotId, date }, actor, options = {
       if (seat.reason === 'MAINTENANCE') throw new AppError(409, 'MAINTENANCE_BLOCKED', 'Ghế đang bảo trì.');
       if (seat.reason === 'STUDENT_SLOT_CONFLICT') throw studentConflict();
       if (!seat.available) throw seatConflict();
+      // BR-Q1: counted after the user lock, so concurrent requests by one student see each other.
+      const used = (await repo.countDailyUsage(tx, { userId: actor.id, from: date, to: date, now })).get(date) ?? 0;
+      if (used >= CONFIG.MAX_DAILY_BOOKING_SLOTS) throw dailyLimit(quotaDto(date, used));
       return repo.insertBooking(tx, { seatId, slotId, userId: actor.id, ...slot, now });
     });
   } catch (error) {
@@ -60,6 +72,69 @@ export async function getAvailability({ spaceId, slotId, date }, actor, options 
     const seats = await repo.readSeats(tx, { spaceId, startAt: slot.startAt, userId: actor.id, now });
     return { spaceId, slotId, date, ...slot, seats };
   });
+}
+
+/** Daily quota of the actor for one local date (default: today, Asia/Ho_Chi_Minh). */
+export async function getDailyQuota({ date } = {}, actor, options = {}) {
+  requireActor(actor, ROLE.STUDENT);
+  const day = date ?? localDate(clock(options));
+  checkDate(day, clock(options));
+  if (!options.tx && !options.alreadySynced) await syncDueBookings(options);
+  const db = options.tx ?? getPool();
+  await verifyUser(db, actor);
+  const used = await repo.countDailyUsage(db, { userId: actor.id, from: day, to: day, now: clock(options) });
+  return quotaDto(day, used.get(day) ?? 0);
+}
+
+/**
+ * Read-only seat counts for spaces at one local date and start time, for discovery filters
+ * and sorting. Same seat state as getAvailability; createBooking re-checks everything.
+ */
+export async function getSeatSummary({ spaceIds, date, startLocal }, actor, options = {}) {
+  requireActor(actor, ROLE.STUDENT);
+  checkDate(date, clock(options));
+  if (!spaceIds.length) return [];
+  if (!options.tx && !options.alreadySynced) await syncDueBookings(options);
+  const db = options.tx ?? getPool();
+  await verifyUser(db, actor);
+  return repo.readSeatSummary(db, { spaceIds, from: date, to: date, startLocal, now: clock(options), userId: actor.id });
+}
+
+/**
+ * Availability calendar of one space for every day of the booking window: free seats per
+ * active slot, the caller's own holds and daily quota. Reference only, never locks rows.
+ */
+export async function getSpaceCalendar({ spaceId }, actor, options = {}) {
+  requireActor(actor, ROLE.STUDENT);
+  if (!options.tx && !options.alreadySynced) await syncDueBookings(options);
+  const db = options.tx ?? getPool();
+  await verifyUser(db, actor);
+  const now = clock(options);
+  const from = localDate(now);
+  const to = addDays(from, CONFIG.MAX_BOOK_AHEAD_DAYS);
+  const { rows: [space] } = await db.query('SELECT id FROM spaces WHERE id=$1 AND is_active', [spaceId]);
+  if (!space) throw new AppError(404, 'NOT_FOUND', 'Không tìm thấy không gian học đang hoạt động.');
+  const cells = await repo.readSeatSummary(db, { spaceIds: [spaceId], from, to, now, userId: actor.id });
+  const usage = await repo.countDailyUsage(db, { userId: actor.id, from, to, now });
+  const slots = new Map();
+  const days = new Map();
+  for (let i = 0; i <= CONFIG.MAX_BOOK_AHEAD_DAYS; i++) {
+    const date = addDays(from, i);
+    days.set(date, { date, isToday: i === 0, quota: quotaDto(date, usage.get(date) ?? 0), cells: [] });
+  }
+  for (const cell of cells) {
+    if (!slots.has(cell.slotId)) slots.set(cell.slotId, { id: cell.slotId, startLocal: cell.startLocal, endLocal: cell.endLocal });
+    days.get(cell.date).cells.push({
+      slotId: cell.slotId, startAt: cell.startAt, endAt: cell.endAt,
+      state: Date.parse(cell.startAt) <= +now ? 'PAST' : 'OPEN',
+      availableSeats: cell.availableSeats, totalSeats: cell.totalSeats, myBooking: cell.myBooking,
+    });
+  }
+  return {
+    spaceId, from, to, today: from, slotMinutes: CONFIG.SLOT_MINUTES,
+    slots: [...slots.values()].sort((a, b) => a.startLocal.localeCompare(b.startLocal)),
+    days: [...days.values()],
+  };
 }
 
 export async function transitionBooking(command, actor, options = {}) {

@@ -279,6 +279,17 @@ export const operations = {
     "bodyRequired": false,
     "successStatus": 200
   },
+  "getSpaceCalendar": {
+    "method": "GET",
+    "path": "/spaces/{id}/calendar",
+    "module": "discovery",
+    "owner": "TV3",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
+  },
   "createBooking": {
     "method": "POST",
     "path": "/bookings",
@@ -289,6 +300,17 @@ export const operations = {
     ],
     "bodyRequired": true,
     "successStatus": 201
+  },
+  "getMyBookingQuota": {
+    "method": "GET",
+    "path": "/me/booking-quota",
+    "module": "booking",
+    "owner": "TV4",
+    "roles": [
+      "STUDENT"
+    ],
+    "bodyRequired": false,
+    "successStatus": 200
   },
   "listMyBookings": {
     "method": "GET",

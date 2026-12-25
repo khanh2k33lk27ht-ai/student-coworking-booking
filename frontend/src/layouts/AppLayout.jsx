@@ -77,6 +77,7 @@ export default function AppLayout() {
             ☰
           </button>
           <Link to="/" className="ss-brand">
+            <span className="ss-brand-mark" aria-hidden="true">SS</span>
             StudySpace
           </Link>
           <span className="ss-topbar-sep" aria-hidden="true">|</span>

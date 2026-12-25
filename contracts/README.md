@@ -1,5 +1,5 @@
 # API Contract v1.0 — chốt để code song song
-Nguồn chuẩn duy nhất: [openapi.json](openapi.json). Bản tích hợp dùng cùng hợp đồng v1 cho 42 operation. Mọi thay đổi phá contract cần TV1/2/3/4 và owner liên quan review. TV8 quản lý OpenAPI, TV3 API client, TV4 booking interface.
+Nguồn chuẩn duy nhất: [openapi.json](openapi.json). Bản tích hợp dùng hợp đồng v1.1 cho 44 operation (v1.1 chỉ bổ sung, không phá v1: thêm `getSpaceCalendar`, `getMyBookingQuota`, metadata phòng và tham số lọc của `listSpaces`). Mọi thay đổi phá contract cần TV1/2/3/4 và owner liên quan review. TV8 quản lý OpenAPI, TV3 API client, TV4 booking interface.
 - REST prefix /api/v1; JSON UTF-8, camelCase DTO; SQL snake_case; ID integer dương.
 - Success: `{"data": ...}`; list phân trang: `{"data":[...],"meta":{"page":1,"limit":20,"total":0}}`; 201 tạo, 200 đọc/sửa/action; không 204 để đơn giản client.
 - Error: `{"code":"SEAT_UNAVAILABLE","message":"Ghế đã hết chỗ","details":{}}`; details tùy chọn, issues [{field,message}]. Không dùng 200 cho lỗi. 400 input, 401 login, 403 quyền/origin, 404 không tồn tại/không sở hữu, 409 trùng/state/conflict, 501 chưa làm. Xem Error enum và `x-error-codes` của từng operation trong OpenAPI. 
@@ -35,7 +35,9 @@ Nguồn chuẩn duy nhất: [openapi.json](openapi.json). Bản tích hợp dùn
 | TV3 | `listSpaces` | `GET /spaces` | STUDENT | 200 | — → PublicSpace[] + meta |
 | TV3 | `getSpace` | `GET /spaces/{id}` | STUDENT | 200 | — → SpaceDetail |
 | TV3 | `getAvailability` | `GET /spaces/{id}/availability` | STUDENT | 200 | — → Availability |
+| TV3 | `getSpaceCalendar` | `GET /spaces/{id}/calendar` | STUDENT | 200 | — → SpaceCalendar |
 | TV4 | `createBooking` | `POST /bookings` | STUDENT | 201 | BookingInput → Booking |
+| TV4 | `getMyBookingQuota` | `GET /me/booking-quota` | STUDENT | 200 | — → DailyQuota |
 | TV5 | `listMyBookings` | `GET /me/bookings` | STUDENT | 200 | — → Booking[] + meta |
 | TV5 | `getMyBooking` | `GET /me/bookings/{id}` | STUDENT | 200 | — → Booking |
 | TV5 | `cancelMyBooking` | `POST /me/bookings/{id}/cancel` | STUDENT | 200 | CancelInput → Booking |

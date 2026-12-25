@@ -3,24 +3,24 @@
   max-width: 1120px;
   margin-inline: auto;
   padding: clamp(16px, 3vw, 32px);
-  color: #16253a;
+  color: var(--ss-text);
   overflow-wrap: anywhere;
 }
-.ac-page h1, .ac-page h2 { color: #102a43; margin: 0; letter-spacing: -.025em; }
+.ac-page h1, .ac-page h2 { color: var(--ss-navy); margin: 0; letter-spacing: -.025em; }
 .ac-page h1 { font-size: clamp(23px, 3vw, 28px); }
 .ac-page h2 { font-size: 20px; }
 .ac-page p { color: #52647b; line-height: 1.55; margin: 10px 0 22px; }
-.ac-page a { color: #1e4fa5; text-decoration: underline; text-underline-offset: 3px; }
+.ac-page a { color: var(--ss-primary); text-decoration: underline; text-underline-offset: 3px; }
 .ac-card {
   background: #fff;
   border: 1px solid #dce3ee;
-  box-shadow: 0 6px 24px #102a430a;
+  box-shadow: 0 6px 24px var(--ss-navy)0a;
   border-radius: 16px;
   padding: clamp(18px, 3vw, 30px);
   min-width: 0;
 }
 .ac-login { max-width: 460px; margin: clamp(4px, 5vh, 56px) auto; }
-.ac-mark { display: grid; place-items: center; background: #eaf1ff; color: #1e4fa5; width: 52px; height: 52px; border-radius: 14px; margin-bottom: 20px; }
+.ac-mark { display: grid; place-items: center; background: var(--ss-primary-soft); color: var(--ss-primary); width: 52px; height: 52px; border-radius: 14px; margin-bottom: 20px; }
 .ac-page form, .ac-page label { display: grid; gap: 16px; min-width: 0; }
 .ac-page label { gap: 7px; font-size: 14px; font-weight: 650; }
 .ac-page input, .ac-page select, .ac-page button {
@@ -30,14 +30,14 @@
   padding: 11px 13px;
   border: 1px solid #b9c5d6;
 }
-.ac-page input, .ac-page select { width: 100%; font-weight: 400; font-size: 16px; background: white; color: #16253a; }
+.ac-page input, .ac-page select { width: 100%; font-weight: 400; font-size: 16px; background: white; color: var(--ss-text); }
 .ac-page :is(input, select, button, a):focus-visible { outline: 3px solid #85b3fa; outline-offset: 2px; }
-.ac-page button { background: #1e4fa5; font-weight: 650; color: white; border-color: transparent; cursor: pointer; }
-.ac-page button:hover:not(:disabled) { background: #173f85; color: white; }
+.ac-page button { background: var(--ss-primary); font-weight: 650; color: white; border-color: transparent; cursor: pointer; }
+.ac-page button:hover:not(:disabled) { background: var(--ss-primary-hover); color: white; }
 .ac-page button:disabled { opacity: .55; cursor: default; }
-.ac-page .ac-secondary { color: #1e4fa5; border: 1px solid #c6d4eb; background: #fff; padding: 8px 14px; }
+.ac-page .ac-secondary { color: var(--ss-primary); border: 1px solid var(--ss-border-strong); background: #fff; padding: 8px 14px; }
 .ac-switch { border-top: 1px solid #e2e8f0; padding-top: 16px; text-align: center; margin-top: 24px; font-size: 15px; }
-.ac-page .ac-link, .ac-page .ac-link:hover:not(:disabled) { color: #1e4fa5; background: none; padding: 2px 4px; }
+.ac-page .ac-link, .ac-page .ac-link:hover:not(:disabled) { color: var(--ss-primary); background: none; padding: 2px 4px; }
 .ac-page .ac-link:hover { text-decoration: underline; }
 .ac-page small { color: #52647b; display: block; font-size: 14px; }
 .ac-page .ac-error, .ac-page .ac-notice { border-radius: 8px; padding: 12px; margin-block: 12px; font-size: 15px; }

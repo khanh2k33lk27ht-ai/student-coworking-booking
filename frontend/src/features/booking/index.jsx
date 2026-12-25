@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { request } from '../../services/api.js';
 import { CONFIG } from '../../../../contracts/domain.js';
+import QuotaMeter, { useDailyQuota } from '../../components/QuotaMeter.jsx';
 import './booking.css';
 
 const time = new Intl.DateTimeFormat('vi-VN', { timeZone: CONFIG.TIME_ZONE, hour: '2-digit', minute: '2-digit' });
 const messages = {
   SEAT_UNAVAILABLE: 'Ghế vừa được người khác đặt. Hãy chọn một ghế còn trống.',
   MAINTENANCE_BLOCKED: 'Ghế đang được bảo trì. Hãy chọn ghế khác.',
-  STUDENT_SLOT_CONFLICT: 'Bạn đã có đơn trong khung giờ này. Hãy chọn giờ khác.',
+  STUDENT_SLOT_CONFLICT: 'Bạn đã có đơn trong khung giờ này, kể cả ở phòng khác. Hãy chọn giờ khác.',
+  DAILY_BOOKING_LIMIT_EXCEEDED: 'Bạn đã đặt đủ ' + CONFIG.MAX_DAILY_BOOKING_SLOTS + ' giờ trong ngày này. Hủy một đơn chưa bắt đầu hoặc chọn ngày khác.',
   INVALID_TIME: 'Khung giờ đã bắt đầu. Hãy chọn giờ khác.',
   OUTSIDE_BOOKING_WINDOW: 'Ngày đã chọn nằm ngoài khoảng đặt chỗ. Hãy chọn ngày khác.',
   INVALID_SLOT: 'Không gian này không còn khung giờ bạn chọn.',
@@ -50,6 +52,8 @@ function Confirmation({ selection }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
   const busy = useRef(false);
+  const [quotaTick, setQuotaTick] = useState(0);
+  const quota = useDailyQuota(date, quotaTick);
   const back = '/student/discovery?' + new URLSearchParams({ date, slotId, ...(spaceId && { spaceId }) });
   const message = error && (messages[error.code] || (error.status ? error.message : 'Mất kết nối. Kiểm tra đơn của bạn trước khi thử lại.'));
   const blocked = error && ([400, 401, 403, 404, 409].includes(error.status) || (!detail && spaceId));
@@ -88,6 +92,7 @@ function Confirmation({ selection }) {
       navigate('/student/bookings', { replace: true, state: { createdCode: data.code } });
     } catch (err) {
       setError(err);
+      if (err.code === 'DAILY_BOOKING_LIMIT_EXCEEDED') setQuotaTick((n) => n + 1);
     } finally {
       setSending(false);
       busy.current = false;
@@ -99,6 +104,7 @@ function Confirmation({ selection }) {
     <h1>Xác nhận đặt chỗ</h1>
     <p>Kiểm tra chỗ ngồi và thời gian trước khi gửi yêu cầu.</p>
     <Summary selection={selection} detail={detail} />
+    <QuotaMeter {...quota} compact={error?.code === 'DAILY_BOOKING_LIMIT_EXCEEDED'} />
     {error && <p role="alert" className="booking-error">{message}</p>}
     <div className="booking-actions">
       {!blocked && <button disabled={sending}>{sending ? 'Đang gửi…' : 'Xác nhận đặt chỗ'}</button>}

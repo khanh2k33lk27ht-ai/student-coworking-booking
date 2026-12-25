@@ -1,4 +1,4 @@
-import { CONFIG } from '../../../../contracts/domain.js';
+import { CONFIG, DISCOVERY_SORT } from '../../../../contracts/domain.js';
 import { AppError } from '../../http/respond.js';
 import * as defaultBookingService from '../booking/service.js';
 import { createDiscoveryRepository } from './repository.js';
@@ -95,49 +95,82 @@ function validateListDateSlot({ date, startLocal, onlyAvailable }, now) {
   }
 }
 
+/** amenityId (v1, single) and amenityIds (comma list) combine into one AND filter. */
+export function parseAmenityIds({ amenityId, amenityIds }) {
+  const ids = new Set(amenityId === undefined ? [] : [amenityId]);
+  for (const part of typeof amenityIds === 'string' && amenityIds ? amenityIds.split(',') : []) ids.add(Number(part));
+  return [...ids].sort((a, b) => a - b);
+}
+
+function validateCapacity({ minCapacity, maxCapacity }) {
+  if (minCapacity !== undefined && maxCapacity !== undefined && minCapacity > maxCapacity) {
+    throw new AppError(400, 'INVALID_INPUT', 'Sức chứa tối thiểu không được lớn hơn sức chứa tối đa', {
+      issues: [{ field: 'query/minCapacity', message: 'Phải nhỏ hơn hoặc bằng maxCapacity' }],
+    });
+  }
+}
+
+const byName = (a, b) => a.name.localeCompare(b.name, 'vi') || a.id - b.id;
+const SORTERS = {
+  // Without a date and slot there is no live count: most capacity first is the closest proxy.
+  [DISCOVERY_SORT.AVAILABLE_DESC]: (a, b) =>
+    (b.availableSeats ?? b.capacity) - (a.availableSeats ?? a.capacity) || b.capacity - a.capacity || byName(a, b),
+  [DISCOVERY_SORT.CAPACITY_ASC]: (a, b) => a.capacity - b.capacity || byName(a, b),
+  [DISCOVERY_SORT.CAPACITY_DESC]: (a, b) => b.capacity - a.capacity || byName(a, b),
+  [DISCOVERY_SORT.NAME_ASC]: byName,
+};
+
+export function sortSpaces(items, sort) {
+  const compare = SORTERS[sort];
+  return compare ? [...items].sort(compare) : [...items].sort((a, b) => a.id - b.id);
+}
+
 export function createDiscoveryService({
   repository = createDiscoveryRepository(),
   bookingService = defaultBookingService,
   now = () => new Date(),
 } = {}) {
+  /**
+   * Filter on resources in SQL, add live seat counts from TV4 for the chosen date and slot,
+   * filter on availability, sort, then paginate the complete list. A page is never filtered
+   * on its own, so totals and page boundaries stay consistent.
+   */
   async function listSpaces(query = {}, actor) {
     const page = query.page ?? 1;
     const limit = query.limit ?? CONFIG.PAGE_LIMIT;
-    const { q, amenityId, date, startLocal, onlyAvailable } = query;
+    const { q, date, startLocal, onlyAvailable, spaceType, building, floor, minCapacity, maxCapacity, sort } = query;
 
     validateListDateSlot({ date, startLocal, onlyAvailable }, now());
+    validateCapacity({ minCapacity, maxCapacity });
 
-    if (onlyAvailable === true) {
-      const candidates = await repository.listCandidateSpacesForSlot({ q, amenityId, startLocal });
-      if (!candidates.length) {
-        return { items: [], meta: { page, limit, total: 0 } };
-      }
+    let items = await repository.listCandidateSpaces({
+      q, amenityIds: parseAmenityIds(query), spaceType, building, floor, minCapacity, maxCapacity, startLocal,
+    });
 
+    if (date !== undefined && items.length) {
       const alreadySynced = await syncBefore(bookingService);
-
-      const availableSpaces = [];
-      for (const candidate of candidates) {
-        if (!candidate.slotId) continue;
-        const availability = await bookingService.getAvailability(
-          { spaceId: candidate.space.id, date, slotId: candidate.slotId },
-          actor, { alreadySynced }
-        );
-        if (Array.isArray(availability?.seats) && availability.seats.some((seat) => seat.available === true)) {
-          availableSpaces.push(candidate.space);
-        }
-      }
-
-      const start = (page - 1) * limit;
-      return {
-        items: availableSpaces.slice(start, start + limit),
-        meta: { page, limit, total: availableSpaces.length },
-      };
+      const summary = await bookingService.getSeatSummary(
+        { spaceIds: items.map((space) => space.id), date, startLocal }, actor, { alreadySynced }
+      );
+      const bySpace = new Map(summary.map((row) => [row.spaceId, row]));
+      items = items.map((space) => {
+        const row = bySpace.get(space.id);
+        return {
+          ...space,
+          availableSeats: row ? row.availableSeats : 0,
+          hasOwnBooking: row ? row.myBooking : false,
+          matchingSlotId: row ? row.slotId : space.matchingSlotId,
+        };
+      });
+      // Same meaning as v1: the student can book at least one seat here at that time.
+      if (onlyAvailable === true) items = items.filter((space) => space.availableSeats > 0 && !space.hasOwnBooking);
     }
 
-    const result = await repository.listSpaces({ page, limit, q, amenityId, startLocal });
+    const sorted = sortSpaces(items, sort);
+    const start = (page - 1) * limit;
     return {
-      items: result.items,
-      meta: { page, limit, total: result.total },
+      items: sorted.slice(start, start + limit),
+      meta: { page, limit, total: sorted.length },
     };
   }
 
@@ -155,5 +188,10 @@ export function createDiscoveryService({
     return sanitizeAvailability(availability);
   }
 
-  return { listSpaces, getSpace, getAvailability };
+  async function getSpaceCalendar({ spaceId }, actor) {
+    const alreadySynced = await syncBefore(bookingService);
+    return bookingService.getSpaceCalendar({ spaceId }, actor, { alreadySynced });
+  }
+
+  return { listSpaces, getSpace, getAvailability, getSpaceCalendar };
 }
