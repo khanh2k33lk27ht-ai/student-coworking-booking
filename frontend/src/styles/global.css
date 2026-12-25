@@ -1,16 +1,30 @@
 :root {
-  --ss-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --ss-navy: #102a43;
-  --ss-navy-soft: #1b3b5d;
-  --ss-primary: #1e4fa5;
-  --ss-primary-hover: #173f85;
-  --ss-primary-soft: #eaf1ff;
-  --ss-bg: #f3f6fb;
+  /* StudySpace design tokens: HUST red on white with neutral greys. */
+  --ss-font: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ss-brand: #a6192e;
+  --ss-brand-dark: #861425;
+  --ss-navy: #1f2430;
+  --ss-navy-soft: #3a4150;
+  --ss-primary: #b31b2f;
+  --ss-primary-hover: #8f1526;
+  --ss-primary-soft: #fcecee;
+  --ss-bg: #f5f5f7;
   --ss-surface: #ffffff;
-  --ss-border: #dce3ee;
-  --ss-border-strong: #b9c5d6;
-  --ss-text: #16253a;
-  --ss-muted: #5b6d85;
+  --ss-border: #e3e4e8;
+  --ss-border-strong: #c4c7cf;
+  --ss-text: #1f2430;
+  --ss-muted: #5f6573;
+  /* Seat and availability states, shared by the seat map and the calendar. */
+  --ss-seat-free: #15803d;
+  --ss-seat-free-bg: #e8f7ee;
+  --ss-seat-booked: #b42318;
+  --ss-seat-booked-bg: #fde8e6;
+  --ss-seat-off: #6b7280;
+  --ss-seat-off-bg: #eceef1;
+  --ss-seat-selected: #1d4ed8;
+  --ss-seat-selected-bg: #dbe6ff;
+  --ss-seat-mine: #b45309;
+  --ss-seat-mine-bg: #fff4de;
   --ss-success: #166534;
   --ss-success-bg: #e7f6ee;
   --ss-success-border: #7dc7a0;
@@ -22,9 +36,9 @@
   --ss-danger-border: #e59c9c;
   --ss-booked-bg: #e2e8f0;
   --ss-booked-text: #475569;
-  --ss-radius: 10px;
+  --ss-radius: 12px;
   --ss-radius-sm: 8px;
-  --ss-shadow: 0 1px 2px rgba(16, 42, 67, 0.06), 0 6px 20px rgba(16, 42, 67, 0.04);
+  --ss-shadow: 0 1px 2px rgba(17, 24, 39, 0.05), 0 6px 20px rgba(17, 24, 39, 0.04);
 
   font-family: var(--ss-font);
   color: var(--ss-text);
@@ -50,15 +64,15 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   gap: 16px;
   min-height: 60px;
   padding: 0 22px;
-  background: var(--ss-navy);
+  background: var(--ss-brand);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(16, 42, 67, 0.16);
+  box-shadow: 0 2px 8px rgba(134, 20, 37, 0.25);
 }
 
 .ss-topbar-left, .ss-topbar-right, .ss-user-bar { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ss-brand { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
 .ss-topbar-sep { opacity: 0.4; }
-.ss-topbar-section { font-size: 14px; color: #dbe7f5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ss-topbar-section { font-size: 14px; color: #fbe3e6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .ss-nav-toggle {
   display: none;
@@ -76,7 +90,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #cfe0f5;
+  color: #fde8ea;
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.08);
@@ -98,8 +112,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   border-radius: 999px;
   font-size: 11px;
   font-weight: 800;
-  background: #dbeafe;
-  color: var(--ss-navy);
+  background: #fff;
+  color: var(--ss-brand-dark);
 }
 .ss-role-pill.admin { background: #fde68a; color: #713f12; }
 
@@ -134,7 +148,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #6b7d94;
+  color: #7a7f8c;
   margin: 0 0 6px;
   padding: 0 12px;
 }
@@ -144,11 +158,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
   border-radius: var(--ss-radius-sm);
   font-size: 14px;
   font-weight: 500;
-  color: #2f435c;
+  color: #343a46;
   margin: 2px 0;
   transition: background-color 120ms ease, color 120ms ease;
 }
-.ss-nav-group a:hover { background: #f1f5fb; color: var(--ss-navy); }
+.ss-nav-group a:hover { background: #f4f4f6; color: var(--ss-navy); }
 .ss-nav-group a.active { background: var(--ss-primary-soft); color: var(--ss-primary); font-weight: 700; }
 .ss-sidebar-hint { margin: 8px 12px 0; font-size: 12px; color: var(--ss-muted); line-height: 1.5; }
 
@@ -195,7 +209,7 @@ h1 { font-size: 28px; letter-spacing: -0.03em; margin: 6px 0; color: var(--ss-na
 .ss-btn-primary { background: var(--ss-primary); border-color: var(--ss-primary); color: #fff; }
 .ss-btn-primary:hover:not(:disabled) { background: var(--ss-primary-hover); }
 .ss-btn-secondary { background: var(--ss-surface); border-color: var(--ss-border-strong); color: var(--ss-navy); }
-.ss-btn-secondary:hover:not(:disabled) { background: #f4f7fb; }
+.ss-btn-secondary:hover:not(:disabled) { background: #f4f4f6; }
 .ss-btn-danger { background: var(--ss-danger); border-color: var(--ss-danger); color: #fff; }
 .ss-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .ss-btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
@@ -205,7 +219,7 @@ h1 { font-size: 28px; letter-spacing: -0.03em; margin: 6px 0; color: var(--ss-na
 
 /* Forms */
 .ss-field { display: grid; gap: 6px; }
-.ss-field label { font-size: 13px; font-weight: 650; color: #31445d; }
+.ss-field label { font-size: 13px; font-weight: 650; color: #343a46; }
 .ss-required { color: var(--ss-danger); }
 .ss-input, .ss-select, .ss-textarea {
   width: 100%;
@@ -232,7 +246,7 @@ h1 { font-size: 28px; letter-spacing: -0.03em; margin: 6px 0; color: var(--ss-na
   gap: 2px;
 }
 .ss-alert-title { font-size: 13.5px; }
-.ss-alert-info { background: var(--ss-primary-soft); border-color: #bfd4ff; color: #193f7a; }
+.ss-alert-info { background: #f1f3f6; border-color: #d3d7de; color: #2b3240; }
 .ss-alert-success { background: var(--ss-success-bg); border-color: var(--ss-success-border); color: var(--ss-success); }
 .ss-alert-warning { background: var(--ss-warning-bg); border-color: var(--ss-warning-border); color: var(--ss-warning); }
 .ss-alert-error { background: var(--ss-danger-bg); border-color: var(--ss-danger-border); color: var(--ss-danger); }
@@ -246,7 +260,7 @@ h1 { font-size: 28px; letter-spacing: -0.03em; margin: 6px 0; color: var(--ss-na
   font-weight: 650;
   white-space: nowrap;
 }
-.ss-badge-neutral { background: #edf2f7; color: #334155; }
+.ss-badge-neutral { background: #eef0f3; color: #374151; }
 .ss-badge-primary { background: var(--ss-primary-soft); color: var(--ss-primary); }
 .ss-badge-success { background: var(--ss-success-bg); color: var(--ss-success); }
 .ss-badge-warning { background: var(--ss-warning-bg); color: var(--ss-warning); }
@@ -300,14 +314,14 @@ h1 { font-size: 28px; letter-spacing: -0.03em; margin: 6px 0; color: var(--ss-na
   white-space: nowrap;
 }
 .ss-tab.active { color: var(--ss-primary); border-bottom-color: var(--ss-primary); }
-.ss-tab-count { background: #e8eef7; color: #334155; font-size: 11px; padding: 1px 7px; border-radius: 999px; }
+.ss-tab-count { background: #eef0f3; color: #374151; font-size: 11px; padding: 1px 7px; border-radius: 999px; }
 
 /* Modal */
 .ss-modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(16, 42, 67, 0.45);
+  background: rgba(17, 24, 39, 0.45);
   display: grid;
   place-items: center;
   padding: 16px;
@@ -377,3 +391,12 @@ button:disabled { cursor: not-allowed; opacity: .65; }
   main.bookings-page, main.resources-page { padding: 14px; }
   .bookings-page button { min-height: 36px; }
 }
+
+/* Inputs: one height and focus treatment across modules. */
+.ss-input, .ss-select { min-height: 40px; }
+.ss-input:focus, .ss-select:focus, .ss-textarea:focus { border-color: var(--ss-primary); outline: none; box-shadow: 0 0 0 3px rgba(179, 27, 47, 0.14); }
+.ss-btn-ghost { background: transparent; border-color: transparent; color: var(--ss-primary); }
+.ss-btn-ghost:hover:not(:disabled) { background: var(--ss-primary-soft); }
+.ss-brand-mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: #fff; color: var(--ss-brand); font-weight: 800; font-size: 13px; letter-spacing: -0.02em; }
+.ss-brand { display: inline-flex; align-items: center; gap: 10px; }
+.ss-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

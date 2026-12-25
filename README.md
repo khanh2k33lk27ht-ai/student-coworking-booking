@@ -6,7 +6,7 @@
 |---|---|---|---|
 | [frontend](frontend/) | Giao diện sinh viên và quản trị viên | React 18, React Router 6, Vite 6 | 5173 |
 | [backend](backend/) | REST API, xác thực và đồng bộ trạng thái đơn | Node.js, Express 4 | 3000 |
-| [database](database/) | Lược đồ 10 bảng và dữ liệu mẫu | PostgreSQL | 5432 |
+| [database](database/) | Lược đồ 10 bảng, migration có theo dõi và dữ liệu mẫu | PostgreSQL | 5432 |
 | [contracts](contracts/) | Đặc tả API và bộ request kiểm thử | [OpenAPI](contracts/openapi.json), [Postman](contracts/postman-collection.json) | — |
 
 ## Chạy nhanh
@@ -44,15 +44,26 @@ Giữ `backend/.env` trên máy cá nhân. Khi chia sẻ cấu hình, chỉ gử
 
 ### 2. Tạo dữ liệu mẫu
 
-Kiểm tra tên database trong `DATABASE_URL` trước khi chạy. **Chỉ chạy `db:init` một lần trên database rỗng.**
+Kiểm tra tên database trong `DATABASE_URL` trước khi chạy.
 
 ```powershell
-npm.cmd run db:init
+npm.cmd run db:migrate
 npm.cmd run db:seed
 npm.cmd run db:accounts
 ```
 
-Dữ liệu mẫu gồm 2 phòng, 2 bàn, 5 ghế, 4 tiện ích và 24 khung giờ. Lệnh `db:accounts` tạo tài khoản theo email và giữ nguyên mật khẩu của tài khoản đã tồn tại.
+`db:migrate` (`db:init` là tên cũ, vẫn dùng được) chỉ chạy các migration trong `database/migrations` chưa được ghi trong bảng `schema_migrations`, nên chạy lại nhiều lần đều an toàn. `db:seed` tạo 6 phòng học với 128 chỗ ngồi, 7 tiện ích và khung giờ theo giờ mở cửa của từng phòng. Chạy lại seed không xóa dữ liệu và không tạo trùng. Lệnh `db:accounts` tạo tài khoản theo email và giữ nguyên mật khẩu của tài khoản đã tồn tại.
+
+**Database đã có dữ liệu từ phiên bản trước:** sao lưu trước, sau đó chạy `db:migrate` rồi `db:seed`. Migration 001 được ghi nhận là đã áp dụng (baseline) mà không chạy lại. Các phòng, đơn và tài khoản cũ được giữ nguyên. Chi tiết xem [nâng cấp StudySpace](docs/studyspace-enhancement.md#5-nâng-cấp-database-đang-có-dữ-liệu).
+
+| Mã | Phòng | Kiểu sơ đồ | Số chỗ |
+|---|---|---|---|
+| A101 | Silent Study | Hàng cá nhân | 24 |
+| A102 | Team Study | Cụm bàn nhóm (4 bàn × 6) | 24 |
+| B201 | Open Workspace | Bàn dài (4 bàn × 8) | 32 |
+| B202 | Computer Lab | Phòng máy (4 dãy × 5) | 20 |
+| C301 | Window Lounge | Dọc cửa sổ (2 dãy × 8) | 16 |
+| C302 | Focus Zone | Khoang tập trung | 12 |
 
 | Vai trò | Email mặc định | Mật khẩu lấy từ |
 |---|---|---|
@@ -73,14 +84,14 @@ Dùng `Ctrl+C` ở từng terminal để dừng. Dữ liệu vẫn được lưu
 
 ## Thử đặt và duyệt một chỗ
 
-1. **Sinh viên** đăng nhập ở cửa sổ thường. Mở [Tìm chỗ học](http://localhost:5173/student/discovery), chọn ngày mai, phòng, khung giờ và ghế trống. Xác nhận đặt chỗ và lưu mã đơn.
+1. **Sinh viên** đăng nhập ở cửa sổ thường. Mở [Tìm chỗ học](http://localhost:5173/student/discovery), lọc phòng, chọn ngày mai, khung giờ và ghế trống trên sơ đồ. Xác nhận đặt chỗ và lưu mã đơn. [Lịch chỗ trống](http://localhost:5173/student/calendar) cho xem nhanh số ghế trống 8 ngày của một phòng.
 2. **Quản trị viên** đăng nhập ở cửa sổ riêng tư. Vào [Quản lý đơn](http://localhost:5173/admin/bookings), tìm mã vừa tạo và duyệt.
 3. **Sinh viên** tải lại [Đơn của tôi](http://localhost:5173/student/bookings). Đơn đã duyệt có trạng thái `CONFIRMED`. Để thử hủy, hủy trước giờ bắt đầu và kiểm tra lại ghế trống.
 4. Nếu giữ đơn, **quản trị viên** dùng mã tại [Nhận và trả chỗ](http://localhost:5173/admin/check-in-out) khi đến giờ. Để xem đơn ngày mai trên [Tổng quan](http://localhost:5173/admin/dashboard), chọn khoảng ngày bao gồm ngày mai.
 
 ## Vòng đời đơn đặt chỗ
 
-Mỗi đơn giữ một ghế trong 60 phút, bắt đầu vào giờ tròn theo giờ Việt Nam. Sinh viên có thể đặt từ hôm nay đến 7 ngày tới, trước giờ bắt đầu. Mỗi sinh viên chỉ được giữ một chỗ trong cùng khung giờ.
+Mỗi đơn giữ một ghế trong 60 phút, bắt đầu vào giờ tròn theo giờ Việt Nam. Sinh viên có thể đặt từ hôm nay đến 7 ngày tới, trước giờ bắt đầu. Mỗi sinh viên chỉ được giữ một chỗ trong cùng khung giờ và tối đa **6 giờ (6 khung) mỗi ngày** trên tất cả phòng. Đơn `PENDING`, `CONFIRMED`, `IN_USE`, `COMPLETED`, `NO_SHOW` được tính; đơn `CANCELLED`, `REJECTED`, `EXPIRED` không tính.
 
 | Trạng thái | Khi nào xảy ra |
 |---|---|
@@ -107,7 +118,8 @@ Các ca cần PostgreSQL sẽ báo `SKIP` nếu thiếu biến kết nối. Đ�
 | Dấu hiệu | Cách xử lý |
 |---|---|
 | `INVALID_INPUT` khi chạy `db:accounts` | Kiểm tra cả ba mật khẩu đủ 8–72 ký tự, lưu `backend/.env` và chạy lại `db:accounts`. |
-| `relation already exists` | Dừng `db:init` và kiểm tra database đích. Nếu đã có đúng lược đồ, bỏ qua bước này. |
+| `relation already exists` khi chạy migration | Database có bảng nhưng thiếu bảng `users` nên không nhận diện được bản cũ. Kiểm tra lại `DATABASE_URL`. |
+| `409 DAILY_BOOKING_LIMIT_EXCEEDED` | Sinh viên đã đặt đủ 6 giờ trong ngày. Hủy một đơn chưa bắt đầu hoặc chọn ngày khác. |
 | Kiểm tra PostgreSQL trả 503 | Kiểm tra dịch vụ PostgreSQL, cổng, tên database và tài khoản trong `DATABASE_URL`. |
 | `403 ORIGIN_FORBIDDEN` | Mở đúng địa chỉ trong `APP_ORIGIN`. Khởi động lại backend sau khi sửa cấu hình. |
 | Frontend không kết nối được API | Kiểm tra backend ở cổng 3000. Nếu đổi cổng, đặt `VITE_API_ORIGIN` theo [mẫu frontend](frontend/.env.example) rồi khởi động lại Vite. |
@@ -116,4 +128,5 @@ Các ca cần PostgreSQL sẽ báo `SKIP` nếu thiếu biến kết nối. Đ�
 
 - [Phạm vi sản phẩm](docs/product/README.md) · [Quy tắc nghiệp vụ](docs/srs/business-rules.md) · [Truy vết yêu cầu](docs/traceability-matrix.md)
 - [Giao diện](docs/ui/README.md) · [Sơ đồ UML](docs/diagrams/) · [ERD](docs/database/erd-tv2.puml) · [Từ điển dữ liệu](docs/database/data-dictionary-tv2.md)
+- [Nâng cấp StudySpace: hạn mức, phòng mẫu, sơ đồ ghế, lọc, lịch](docs/studyspace-enhancement.md)
 - [Kiến trúc](docs/design-patterns.md) · [BookingService](contracts/booking-service.md) · [Kịch bản E2E](tests/README.md) · [Báo cáo kiểm thử](docs/testing/test-report.md)

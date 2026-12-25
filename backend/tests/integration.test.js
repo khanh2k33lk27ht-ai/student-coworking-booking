@@ -10,6 +10,7 @@ import { getPool, closePool } from '../src/config/database.js';
 import { hashPassword } from '../src/modules/accounts/password.js';
 import { validateResponseExample } from '../src/http/validation.js';
 import { runScenarios } from './helpers/booking-scenarios.js';
+import { legacyFixtureSql, migrationsSql } from './helpers/sql.js';
 
 const url = process.env.E2E_TEST_DATABASE_URL;
 const file = path => readFile(new URL('../../' + path, import.meta.url), 'utf8');
@@ -69,8 +70,8 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
   process.env.APP_ORIGIN = origin;
   const pool = getPool();
   assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name, schema);
-  await pool.query(await file('database/migrations/001_initial.sql'));
-  await pool.query(await file('database/seeds/001_resources.sql'));
+  await pool.query(await migrationsSql());
+  await pool.query(await legacyFixtureSql());
   const password = randomUUID();
   const email = 'qa-admin@example.invalid';
   await pool.query("INSERT INTO users(email,full_name,role,password_hash) VALUES ($1,'QA','ADMIN',$2)",
@@ -132,6 +133,12 @@ test('HTTP + PostgreSQL, all v1 operations', { skip: !url && 'Set E2E_TEST_DATAB
     const { seats } = (await a('getAvailability', { id, query: { date, slotId } })).data;
     const booking = await book(a, slotId, seats.find(s => s.available).seatId);
     assert.equal(booking.status, 'PENDING');
+    assert.deepEqual((await a('getMyBookingQuota', { query: { date } })).data,
+      { date, limitSlots: 6, usedSlots: 1, remainingSlots: 5, slotMinutes: 60 });
+    const calendar = (await a('getSpaceCalendar', { id })).data;
+    const cell = calendar.days.find(d => d.date === date).cells.find(c => c.slotId === slotId);
+    assert.deepEqual([cell.availableSeats, cell.totalSeats, cell.myBooking], [seats.length - 1, seats.length, true]);
+    assert.equal(calendar.days.find(d => d.date === date).quota.usedSlots, 1);
     assert.equal((await a('listSpaces', { query })).meta.total, 0);
     const order = (await admin('adminListBookings', { query: { userId: student, spaceId: id, date, status: 'PENDING' } })).data[0];
     assert.deepEqual(order.booking, booking);

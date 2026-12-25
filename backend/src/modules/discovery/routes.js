@@ -28,6 +28,10 @@ export function createHandlers({ service = createDiscoveryService() } = {}) {
       );
       return ok(res, availability);
     },
+    getSpaceCalendar: async (req, res) => {
+      const calendar = await service.getSpaceCalendar({ spaceId: req.validated.path.id }, req.user);
+      return ok(res, calendar);
+    },
   };
 }
 

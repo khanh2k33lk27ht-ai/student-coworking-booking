@@ -1,7 +1,11 @@
 import { BOOKING_ACTION as A, BOOKING_STATUS as S, CONFIG, ROLE } from '../../../../contracts/domain.js';
 import { AppError } from '../../http/respond.js';
 
-const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone: CONFIG.TIME_ZONE });
+const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: CONFIG.TIME_ZONE });
+/** YYYY-MM-DD of an instant in Asia/Ho_Chi_Minh. */
+export const localDate = now => localDay.format(now);
+/** Add whole days to a YYYY-MM-DD date (calendar arithmetic, no time zone involved). */
+export const addDays = (date, days) => new Date(Date.parse(date + 'T00:00:00Z') + days * 86400000).toISOString().slice(0, 10);
 export const graceMs = CONFIG.CHECK_IN_GRACE_MINUTES * 60000;
 export const invalidState = () => new AppError(409, 'INVALID_STATE', 'Trạng thái đơn không còn phù hợp. Hãy tải lại đơn.');
 export const missing = () => new AppError(404, 'NOT_FOUND', 'Không tìm thấy đơn đặt chỗ.');
@@ -17,7 +21,7 @@ export function checkDate(date, now) {
   const day = Date.parse(date + 'T00:00:00Z');
   if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== date)
     throw new AppError(400, 'INVALID_INPUT', 'Ngày không hợp lệ.');
-  const days = (day - Date.parse(localDate.format(now))) / 86400000;
+  const days = (day - Date.parse(localDate(now))) / 86400000;
   if (days < 0 || days > CONFIG.MAX_BOOK_AHEAD_DAYS)
     throw new AppError(400, 'OUTSIDE_BOOKING_WINDOW', 'Chỉ đặt từ hôm nay đến ' + CONFIG.MAX_BOOK_AHEAD_DAYS + ' ngày tới.');
 }

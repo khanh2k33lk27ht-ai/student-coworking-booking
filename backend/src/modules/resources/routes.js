@@ -6,7 +6,20 @@ import { lockSpaces, lockSeats } from '../booking/locks.js';
 
 const fail=(status,code,message,details)=>{throw new AppError(status,code,message,details);};
 const hhmm=(v)=>typeof v==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
-const mapSpace=r=>({id:r.id,name:r.name,location:r.location,description:r.description,rules:r.rules,opensAt:String(r.opens_at).slice(0,5),closesAt:String(r.closes_at).slice(0,5),isActive:r.is_active,amenities:r.amenities||[]});
+const mapSpace=r=>({id:r.id,code:r.code??null,name:r.name,spaceType:r.space_type??'GENERAL',layoutType:r.layout_type??'STANDARD',building:r.building??null,floor:r.floor??null,location:r.location,description:r.description,rules:r.rules,opensAt:String(r.opens_at).slice(0,5),closesAt:String(r.closes_at).slice(0,5),isActive:r.is_active,amenities:r.amenities||[]});
+// Optional room metadata (migration 002). Omitted on create: DB defaults GENERAL / STANDARD / NULL.
+const META=[['code','code'],['spaceType','space_type'],['layoutType','layout_type'],['building','building'],['floor','floor']];
+const metaValue=(field,value)=>field==='code'&&typeof value==='string'?value.trim().toUpperCase():field==='building'&&typeof value==='string'?(value.trim()||null):value;
+async function assertUniqueCode(db,code,id=null){
+ if(code==null)return;
+ const dup=await db.query('SELECT 1 FROM spaces WHERE code=$1 AND id IS DISTINCT FROM $2',[code,id]);
+ if(dup.rowCount)fail(409,'DUPLICATE_RESOURCE','Mã phòng đã tồn tại');
+}
+async function writeMeta(db,id,b){
+ const sets=[],args=[id];
+ for(const [field,column] of META) if(b[field]!==undefined){args.push(metaValue(field,b[field]));sets.push(column+'=$'+args.length);}
+ if(sets.length)await db.query('UPDATE spaces SET '+sets.join(',')+' WHERE id=$1',args);
+}
 const mapDesk=r=>({id:r.id,spaceId:r.space_id,code:r.code,isActive:r.is_active});
 const mapSeat=r=>({id:r.id,deskId:r.desk_id,code:r.code,isActive:r.is_active});
 const mapAmenity=r=>({id:r.id,name:r.name,isActive:r.is_active});
@@ -66,9 +79,11 @@ async function createSpace(req,res){
  const row=await withTransaction(async tx=>{
   const exists=await tx.query('SELECT id FROM spaces WHERE name=$1',[b.name]);
   if(exists.rowCount)fail(409,'DUPLICATE_RESOURCE','Tên không gian đã tồn tại');
+  await assertUniqueCode(tx,b.code===undefined?null:metaValue('code',b.code));
   const r=await tx.query(`INSERT INTO spaces(name,location,description,rules,opens_at,closes_at,is_active)
    VALUES($1,$2,$3,$4,$5,$6,COALESCE($7,true)) RETURNING id`,
    [b.name,b.location,b.description??null,b.rules??null,b.opensAt,b.closesAt,b.isActive??true]);
+  await writeMeta(tx,r.rows[0].id,b);
   if(b.amenityIds)await syncAmenities(tx,r.rows[0].id,b.amenityIds);
   return getSpaceDto(tx,r.rows[0].id);
  });
@@ -93,6 +108,8 @@ async function patchSpace(req,res){
   await tx.query(`UPDATE spaces SET name=$2,location=$3,description=$4,rules=$5,opens_at=$6,closes_at=$7,is_active=$8
    WHERE id=$1`,[id,b.name??old.name,b.location??old.location,b.description===undefined?old.description:b.description,
    b.rules===undefined?old.rules:b.rules,opens,closes,b.isActive??old.is_active]);
+  if(b.code!==undefined)await assertUniqueCode(tx,metaValue('code',b.code),id);
+  await writeMeta(tx,id,b);
   if(b.amenityIds)await syncAmenities(tx,id,b.amenityIds);
   return getSpaceDto(tx,id);
  });
